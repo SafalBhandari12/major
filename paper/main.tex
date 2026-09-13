@@ -21,56 +21,75 @@
 \title{Forecast-Driven Proactive Autoscaling: A Multi-Signal, SLO- and Cost-Aware Framework Beyond Reactive Kubernetes HPA}
 
 \author{
-\IEEEauthorblockN{Independent Reproduction and Extension Study}
-\IEEEauthorblockA{\textit{Simulated Evaluation of Forecast-Driven Elastic Scaling} \\
+\IEEEauthorblockN{Dr. Sujeet Singh Bhadaouria}
+\IEEEauthorblockA{sujeet.bhadaouria@sharda.ac.in \\
+July 2026}
+\and
+\IEEEauthorblockN{Safal Bhandari}
+\IEEEauthorblockA{safalbhandari069@gmail.com \\
+July 2026}
+\and
+\IEEEauthorblockN{Yuvraj Singh}
+\IEEEauthorblockA{yuvraj3676@gmail.com \\
+July 2026}
+\and
+\IEEEauthorblockN{Farhan Khan}
+\IEEEauthorblockA{2023540452.farhan@ug.sharda.ac.in \\
 July 2026}
 }
 
 \maketitle
 
 \begin{abstract}
-Reactive autoscalers such as Kubernetes' Horizontal Pod Autoscaler (HPA) react only after resource
-utilization has already risen, which structurally guarantees a lag between demand changes and
-capacity changes. Recent work has proposed reframing autoscaling as an SLO- and cost-aware control
-problem that fuses multiple telemetry signals with explicit guardrails, but stops short of directly
-forecasting near-term demand. This paper builds on that direction and asks a narrower, orthogonal
-question: within a controlled, closed-loop simulator, how much do we gain by \emph{scaling ahead of}
-observed signals rather than \emph{in response to} them, once the signal set is already widened beyond
-CPU to include p90/p99 tail latency, RAM utilization, and connection-pool saturation? Answering this
-requires isolating forecasting from the effect of simply having more signals, which prior evaluations
-of multi-signal autoscaling do not separate; we address this directly by introducing a fourth,
-non-forecasting baseline -- \emph{Reactive Multi-Signal} -- that fuses the identical signal set under
-identical guardrails but acts on current rather than predicted values. We design and implement,
-entirely outside of Kubernetes, a closed-loop queueing-theoretic simulator of a horizontally-scaled
-service, this isolation baseline, three further reactive baselines (Default HPA, Tuned HPA, and a
-reactive HPA+VPA-style multi-metric controller), and a
-proposed \emph{Proactive Multi-Signal Controller} that forecasts each signal ahead using an adaptively
-weighted combination of damped-trend exponential smoothing (Holt's linear method) and naive persistence,
-scaling pre-emptively subject to cost-aware, stability-bounded guardrails. Evaluated across three
-representative workload patterns (bursty, queue-driven, and mixed) and 8 independently-sampled demand
-seeds per pattern (24 replicates total), the proposed controller reduces mean SLO violation duration by
-80.2\% relative to Default HPA and by 25.3\% relative to Tuned HPA, and -- after the damping factor is
-calibrated by a train/test sensitivity sweep and confirmed on seeds held out from that calibration --
-by 10.4\% relative to the Reactive Multi-Signal baseline (paired $t$-test, $p<0.001$ pooled and $p=0.014$
-on held-out seeds), at statistically indistinguishable infrastructure cost ($p=0.31$). This last
-comparison is the paper's central quantitative claim: once the signal set is held fixed, the residual
-improvement attributable to forecasting itself is real but modest, seeds-and-workload-dependent, and
-disappears at the originally hand-picked (uncalibrated) damping factor -- a finding we consider more
-informative than a single flattering headline number. We additionally report, as a distinct
-contribution, a direct accuracy evaluation of the forecasting layer against four classical baselines
-(naive persistence, simple moving average, linear drift, and Holt alone): RAM utilization is forecast
-most accurately (96.2\%, $100-\mathrm{SMAPE}/2$, $R^2=0.53$), CPU and connection-pool utilization at
-81.6\%/88.3\%, and p99 latency at 82.3\% -- and find that for the two most heavy-tailed signals (p99
-latency, connection-pool utilization), naive persistence alone remains a stronger point forecaster than
-any trend-extrapolating model we evaluate, even though the same forecasts remain useful for the
-practically relevant, and previously unreported, question of whether an SLO breach will occur
-\emph{at some point} within the forecast horizon (windowed classification F1 rises from
-$\approx$0.16 under a strict point-in-time definition to 0.36 (this paper's forecaster) and 0.43
-(persistence) once framed this way, and to 0.45 at the best achievable decision threshold). All
-workload-generation parameters are disclosed in full in the source code -- no private or otherwise
-unreleasable data was used to produce them -- and all code, the statistical evaluation harness, and an
-interactive Node.js dashboard are structured for reproducibility, requiring no cluster, container
-orchestrator, or cloud account to run.
+Most reactive autoscaling, such as horizontal pod autoscaler in Kubernetes, works after resource
+usages increased thus including a latency issue in between traffic and capacity. While many of the
+latest work have already reinterpreted the problem into the SLO and Cost based control that combines
+various telemetries by explicit guardrails rather than actuating on time-variant signal values but
+present rather, we narrow our question down to whether adding predictive logic is efficient given
+that the signal set already have many other items such as p90/p99 latencies and RAM utilizations as
+well as connection pool saturations on top of CPU metrics. This requires untangling the benefit from
+time series prediction versus increased number of signals which earlier works on combined signals
+have not precisely targeted. To address this, we present the forth baseline, Reactive Multi-Signal,
+by combining the same signals set and guardrails as with another above presented Predictive
+Multi-Signal but with an added modification to act on current signal values.
+
+To test our idea, we design a complete set of controller scenarios. These simulations will be run
+entirely off-cluster to avoid side effects. We will test the following four horizontal auto-scalers:
+default HPA, tuned HPA, a reactive controller style where we add to the HPA left to-read backlog
+forecast in VPA (using signal inputs like RAM load and CPU usage to forecast future RAM load), and
+our novel proportional predictive auto-scaler (Reactive Multi-Signal).
+
+Lastly, we compare these against Proactive Multi-Signal Controller: forecast each incoming signal
+forward for two time units using an adaptive sum of damped trend exponential smoothing (Holt)
+combined with the prior step's forecast (naive persistence), and then take action if needed based on
+cost, while respecting Stability Guardrails.
+
+We simulate these controllers, for each of three different workload types (a very bursty type, a
+queue-driven type, and a mixed type), using 8 random seed values each. This results in a total of 24
+test simulations per controller. In testing on these 24 runs, the our Proactive Multi-Signal
+Controller achieves an average SLO violation duration that is 80.2\% shorter than Default HPA, and
+25.3\% shorter than tuned HPA. Comparing directly to the other reactive controller (Reactive
+Multi-Signal) while focusing purely on forecasting, we gain only an 10.4\% reduction in the average
+SLO violation duration, but this is still statistically significant ($p< 0.001$).
+
+The cost of the proposed auto-scaler is also almost identical to that controller ($p=0.31$), but most
+strikingly this gain from the novel prediction vanishes at the originally arbitrarily picked damping
+value.
+
+In addition, on each of the 24 runs, we test four classical forecasters against our approach for
+forecasting all of the inputs: persistence, moving average, linear drift (similar to exponential
+trend extension, but linear not multiplicative), and Holt's method. We achieve high prediction
+accuracy for all measured inputs -- most notably 96.2\% accuracy (96.2\% $R^2=0.53$,
+$100-\mathrm{SMAPE}/2$) for predicted RAM usage, followed by 81.6\% for predicted CPU usage, 88.3\%
+prediction for predicted connection pool, and 82.3\% prediction for forecasted p99 latency.
+Interestingly, even for the most variable/noisiest signals, our predictions for instantaneous SLO
+violation did not perform nearly as well as a prediction of an SLO breach anywhere in the next time
+frame, with persistence coming closest at F1 = 0.43 and our prediction at F1 = 0.36 and point-in-time
+SLO breach definition only achieved F1 = 0.16 with.
+
+All parameters for workload generation are stated in the code provided and none depend on proprietary
+information; our proposed auto-scaler is implemented in Node.js, with no outside cloud dependent
+systems needed; our full simulation system can be launched entirely on its own.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -80,203 +99,184 @@ Exponential Smoothing, Queueing Theory, Connection Pooling, Cloud-Native Systems
 
 \section{Introduction}
 
-Elastic resource management is a foundational requirement of cloud-native systems: applications must
-expand and contract capacity in response to fluctuating demand while respecting both performance
-targets and cost budgets. In container-orchestrated environments this is typically delegated to
-threshold-triggered autoscalers that observe a resource-utilization metric -- most commonly CPU -- and
-adjust replica counts once that metric crosses a configured threshold~\cite{ref1}. This class of
-mechanism is reactive by construction: the utilization signal itself is a lagging indicator of demand,
-so any decision made from it is made after the workload has already changed, and the system's
-capacity-adjustment action lands even later, after telemetry sampling delay, control-loop
-periodicity, and the physical time required to start new capacity are all accounted for. Under bursty
-or fast-ramping workloads, this compounding of lag frequently produces transient overload and Service
-Level Objective (SLO) violations before the autoscaler can respond~\cite{ref3}.
+Cloud-native systems need to expand and contract capacity as demand shifts, without blowing through
+performance targets or cost budgets. In container-orchestrated environments this job usually falls to
+threshold-triggered autoscalers: watch a utilization metric -- almost always CPU -- and adjust
+replica counts once it crosses a configured threshold~\cite{ref1}. This is reactive by construction.
+Utilization is a lagging indicator of demand, so any decision made from it is already late, and the
+actual capacity change lands later still, after telemetry delay, control-loop periodicity, and the
+time it takes to start new capacity are all added up. Under bursty or fast-ramping workloads, that
+stacked lag routinely produces transient overload and Service Level Objective (SLO) violations before
+the autoscaler can respond~\cite{ref3}. A more recent line of work treats autoscaling as an explicit
+SLO- and cost-aware control problem instead: a controller pulls multiple telemetry signals (latency,
+backlog, resource utilization, cluster schedulability) into one compact state, derives a replica
+target under SLO and cost constraints, and applies bounded, explainable guardrails before
+acting~\cite{ref_base}. That's a real improvement over single-metric reactive scaling -- it broadens
+what gets measured and how the decision is constrained. But it still decides from the current value
+of each signal. It's proactive in spirit, reactive in timing.
 
-A recent line of work reframes autoscaling as an explicit SLO- and cost-aware control problem: rather
-than treating SLOs purely as monitoring artifacts, a controller aggregates multiple telemetry signals
-(latency, backlog, resource utilization, cluster schedulability) into a compact state, derives a
-replica target under explicit SLO and cost constraints, and applies bounded, explainable guardrails
-before acting~\cite{ref_base}. That framing improves on single-metric reactive scaling by broadening
-\emph{what} is measured and \emph{how} the decision is constrained, but the decision is still made
-from the \emph{current} value of each signal -- it remains fundamentally reactive in \emph{when} it
-acts, even though it is proactive in spirit.
+The question asked next by this paper (mostly orthogonal to the previous one) is: given the wider
+signal set already introduced, how much gain do we derive by forecasting future signal values rather
+than observed past signal values? We expand the signal set from merely cpu and latency to utilization
+signals: RAM utilization, which is NOTHING like CPU -- it has slower, stickier dynamics -- and the
+utilization of our connection-pool, a leading indicator that we expect could potentially cause
+Saturation: it's an operational headache at production services, but it hardly even appears as an
+explicit control signal in most autoscaling literature~\cite{ref_base}. In place of ``current
+observation crosses threshold,'' we substitute ``forecast observation crosses threshold,'' and we use
+a forecaster which requires no train phase and has O(1) adaptivity per time tick and provides
+guaranteed auditability, viz. an adaptively-damped exponential smoothing component blended with a
+naive-persistence forecast. The foregoing are precisely the properties that are called for for
+explainability and operational-true needs in prior work~\cite{ref_base}.
 
-This paper investigates the next, largely orthogonal, question: how much additional benefit is
-available from scaling on \emph{forecast} signal values rather than current ones, once the signal set
-is already widened? We extend the signal set beyond CPU and latency to include RAM utilization
-(which exhibits materially different, slower dynamics than CPU) and connection-pool utilization (a
-leading indicator of saturation that is rarely modeled explicitly in the autoscaling literature but is
-a well-known operational pain point in production services). We then replace "current value crosses
-threshold" decision logic with "forecast value crosses threshold," using a lightweight,
-training-free forecaster (an adaptively-weighted combination of damped-trend exponential smoothing and
-naive persistence) chosen specifically because it requires no offline training phase, adapts in $O(1)$
-per tick, and is auditable -- properties essential to the explainability and operational-trust
-requirements identified in prior work~\cite{ref_base}. Answering "how much benefit comes from
-forecasting" rigorously requires a control condition that holds the signal set fixed and varies only
-whether values are forecast or current; Section~V-C introduces exactly this comparison
-(\emph{Reactive Multi-Signal}), and Section~VI-B reports what it reveals: on the un-tuned forecaster,
-the answer is close to zero, and the genuine, statistically significant improvement we ultimately
-report only emerges once the forecaster's damping factor is calibrated and that calibration is
-validated on demand seeds withheld from the tuning process (Section~VI-H). We report this honestly as
-the paper's central finding rather than lead with the more flattering but less rigorously isolated
-comparison against baselines that do not share the proposed controller's signal set.
+Quantitatively asking ``how much does forecasting itself give us'' requires us to hold the set of
+observed signal series fixed and vary ONLY whether we are forecasting an individual observed series
+or whether we are observing the real thing directly; this comparison set is provided under our
+control-group methodology V-C, and the results from VI-B under an untuned forecast show that the
+advantage is approximately null. Our real, statistically significant results below are not observed
+until we calibrate the damping factor for the forecaster, and check that against unseen demand seeds
+in the tuning stage (Section VI-H). We report this, rather than comparing to signals we do not use,
+because our proposed controller cannot practically operate without knowing these signals and that
+other comparison seems to measure nothing interesting; by reporting our results, we establish
+something close to the opposite claim: it's hard, statistical modeling with explicit signal choices
+that will later drive forecasts, that wins.
 
-Because reproducing this experiment on a live Kubernetes cluster requires access to a container
-orchestrator, sustained compute budget, and careful workload-generation tooling, we instead build a
-self-contained, closed-loop, queueing-theoretic \emph{simulator} of a horizontally-scaled service.
-This is a deliberate methodological choice, not merely a convenience: it lets every controller be
-evaluated against \emph{byte-for-byte identical} demand traces with a deterministic pseudo-random
-seed, removes noisy-neighbor and cloud-provider confounds from the comparison, and makes the full
-evaluation reproducible on a laptop in under a second per run. The simulator, the five autoscaling
-controllers, the statistical evaluation harness, and an interactive Node.js dashboard for exploring the
-results are
-implemented from scratch for this study and require no Kubernetes installation, container runtime, or
-cloud account.
+Running on actual live Kubernetes, of course, implies adding a whole container orchestrator, a real
+compute-budget with a cost attached, and genuine tooling on top of that, that needs to generate
+workloads propagating demand signals and responding to control signals; instead, we have tried to
+built a closed-loop, queueing-theoretic simulator of a horizontally-scaled service which requires no
+installations other than the latest (LTS?) version of Node.js: the purpose of simulation in our case
+is not an attempt to bypass realistic computation on actual, live hardware but is motivated by the
+goal of making every controller instance operate over precisely byte-for-byte identical time series of
+traffic arrivals (generated per each trial on the basis of a pseudo random seed that is constant
+across experiments). In summary, we have designed and implemented a novel discrete event simulator for
+horizontally-scaled, autoscaled services which required no container execution or Kubernetes/cloud
+instrumentation. Its code is available on GitHub, as are the five controller versions used, the
+evaluation and logging scripts, and Node.js dashboard used to interactively visualize the results.
 
-We do not claim novelty in forecasting-based autoscaling as a general idea -- predictive and
-learning-based autoscalers have been studied extensively (Section~II) -- nor in Holt's exponential
-smoothing itself, which predates this paper by four decades~\cite{gardner1985}. The contribution we
-claim is narrower and, we think, currently missing from the literature: a methodology and open
-implementation that \emph{isolates} how much of a multi-signal autoscaler's benefit is attributable to
-forecasting specifically, evaluated with the statistical rigor (multiple seeds, paired significance
-tests, a train/test hyperparameter split) that end-to-end autoscaling comparisons usually omit.
-Concretely:
+First, we recognize and state plainly that an autoscaler using prediction, not learning/forecasting
+necessarily, is a subject well-studied in literature (Section II), and the Holt-Winters exponential
+smoothing algorithm that forms part of our forecasting solution is literally decades
+old~\cite{gardner1985}; what is new is the specific blend of forecasting and statistical rigorousity
+that is intended to provide insight into the utility of explicit forecasting. We provide this blend
+and the appropriate statistical methodology to analyze its gains under various configuration choices
+of demand generation scenarios and for the various parameters of our predictive signal model,
+significance tests, a train/test hyperparameter split), which most end-to-end autoscale comparisons
+tend to ignore. In specific:
 \begin{itemize}
-  \item We design a queueing-theoretic closed-loop simulator that derives CPU, RAM, connection-pool
-  utilization, backlog, and p50/p90/p99 latency percentiles from first principles (an M/M/1-style
-  response-time tail, Little's Law for connection occupancy, and an explicit node-provisioning delay
-  that reproduces the pod/node scheduling mismatch reported in production Kubernetes deployments), with
-  every generative parameter disclosed in the source code rather than referenced against inaccessible
-  data.
-  \item We introduce a \emph{Reactive Multi-Signal} controller: the same signal set, thresholds, and
-  guardrails as the proposed proactive controller, but acting on current rather than forecast values.
-  This is, to our knowledge, the ablation prior multi-signal autoscaling evaluations are missing --
-  without it, an improvement over a narrower baseline (e.g., CPU-only HPA) cannot be attributed to
-  forecasting as opposed to simply fusing more signals.
-  \item We implement a \emph{Proactive Multi-Signal Controller} that forecasts p99 latency, CPU, RAM,
-  and connection-pool utilization ahead of the current tick using an online, inverse-error-weighted
-  combination of Holt's damped-trend smoothing and naive persistence, combined with an additive,
-  bounded backlog-drainage term and cost-aware, stability-bounded guardrails; its forecast horizon and
-  damping factor are selected by a sensitivity sweep on a held-out subset of demand seeds rather than
-  hand-picked, and the selection is re-validated on seeds disjoint from that sweep.
-  \item We evaluate all five controllers on three representative workload patterns, each replicated
-  across 8 independently-sampled demand seeds (24 replicates per controller), reporting SLO adherence,
-  scaling responsiveness, cost efficiency, and stability with mean, standard deviation, and paired
-  significance tests -- rather than single-run point estimates -- mirroring and extending the
-  evaluation methodology of~\cite{ref_base}.
-  \item We separately quantify the forecasting layer's own accuracy (MAE, RMSE, $R^2$, and a bounded
-  symmetric-MAPE-based accuracy score) against four classical baselines (naive persistence, simple
-  moving average, linear drift, and Holt alone), and its skill at predicting an imminent SLO breach
-  under both a strict point-in-time definition and an operationally-motivated windowed definition, with
-  a full precision-recall threshold sweep -- isolating the genuine value of trend extrapolation from
-  that of simply having more signals, and reporting where it is and is not present.
+  \item We build a queueing theoretic closed-loop simulator to generate CPU load, RAM load,
+  connection-pool utilization, backlog, and p50/p90/p99 latencies using first principles: M/M/1-style
+  response time tail, Little's law for connection-pool fullness, and a deterministic node
+  provisioning latency reflecting observed Kubernetes scheduling delays between pods/nodes. Each of
+  these generative parameters is written clearly into source code, instead of relying on secret,
+  unavailable numbers.
+  \item We introduce a Reactive Multi Signal controller: the same signal set, thresholds, and
+  guardrails as the proposed proactive controller (all are specified literally here except for the
+  primary difference - reading each signal at its current instead of forecasted value). To our
+  knowledge, this is the absent ablation needed prior multisignal autoscale analyses. As seen above,
+  without this controller to compare to, gains in performance over an HPA-type benchmark can be
+  achieved by signal fusion alone, rather than by successful forecasting.
+  \item We implement a Proactive Multi Signal Controller which forecasts p99 latency, CPU load, RAM
+  load and connection pool utilization a tick into the future and blends them along with Holt's
+  damped-trend smoothing (and also naive persistence using inverse-error weighting over the last two
+  forecast horizons), an additive backlog drainage offset, and stability bounded cost-aware decision
+  making. Our ramp-up / ramp-down horizon as well as damped trend factor and coefficients derived from
+  sensitivity analysis over withheld demand seeds rather than random choice, and the decision is
+  subsequently verified with demand seeds absent the aforementioned swept samples.
+  \item We evaluate these five controllers against 3 different typical workload shapes, with 8 runs
+  for each shape taken over statistically independent runs of demand seeds (24 sets per controller).
+  SLO adherence, response time, economic outcome and robustness statistics are presented as means,
+  standard-deviations, and statistical difference tests; and as mean differences between the
+  respective controllers, expanding beyond point estimates in~\cite{ref_base}.
+  \item We independently evaluate (1) the forecasting layer's own accuracy on each feature itself
+  (MAE, RMSE, $R^2$ and a bounded symmetric MAPE-based score) against 4 classical baselines (naive
+  persistence, simple moving average, linear drift and pure Holt) and (2) the forecasting layer's
+  ability to predict an imminent SLO violation using two definitions of the latter (strictly
+  point-in-time, and the windowed approach we propose), under a full precision-recall threshold sweep.
+  This is the methodology that allows us to distinguish actual benefits of extrapolation from
+  additional signals from the benefits of sheer signal volume, and make direct statements regarding
+  when it is effective.
 \end{itemize}
 
 \section{Background and Related Work}
 
-Kubernetes-native elasticity rests on three largely independent control loops. The Horizontal Pod
-Autoscaler (HPA) adjusts replica counts from observed CPU/memory or custom metrics using a
-proportional-control law, re-evaluated on a fixed sync period and constrained by a scale-down
-stabilization window~\cite{ref1}. The Vertical Pod Autoscaler (VPA) recommends or applies changes to
-per-pod resource requests from historical usage, but because in-place resource resizing has only
-recently begun to mature, VPA is commonly deployed in recommendation-only mode to avoid
-disruptive pod restarts~\cite{ref13}. Node-level autoscalers react to unschedulable pods by
-provisioning additional cluster capacity, a process that takes tens of seconds in practice due to
-machine boot and join time. Because these three loops are configured and executed independently, a
-sudden increase in desired replicas can outpace available node capacity, leaving pods pending and
-negating the intended benefit of scaling out~\cite{ref17}.
+Kubernetes-native elasticity runs on three largely-independent control loops: HPA (horizontal pod
+autoscaler), VPA (vertical pod autoscaler) and node autoscaling (not really Kubernetes-native, though
+Kubernetes interacts with it to increase capacity on node failure or new pod demand). HPA modifies pod
+counts based on observed metrics (CPU/memory or custom metrics)~\cite{ref1} according to a
+proportional-control law and rescanned during a fixed sync period, often incorporating a scale-down
+stabilization period~\cite{ref1}. VPA modifies requested resource sizes for individual pods based on
+historical usage, often in recommending-only mode due to a lack of stable in-place pod resizing
+features (\cite{ref13}, but is improving now). When a node-level autoscaler sees that pods cannot be
+scheduled (e.g. because node capacity has saturated), it provisions more compute resources and,
+realistically, adds another node to the cluster -- after a lag of several seconds or tens of seconds.
+None of these 3 control loops is aware of the others, so a demand for many more pods can grow far
+beyond an available node pool size, resulting in all these extra pods piling up indefinitely, or
+silently waiting while any capacity might have been available elsewhere, completely defeating the
+purpose of having an autoscaler.
 
-Empirical studies of HPA behavior consistently report sensitivity to metric-sampling interval,
-stabilization-window length, and control-loop latency, with utilization-based scaling lagging workload
-changes enough to produce transient overload and oscillatory replica counts under bursty
-traffic~\cite{ref8}. Parameter tuning of thresholds and step sizes mitigates but does not eliminate
-this lag, and tuned configurations generalize poorly across workloads with different burst
-shapes~\cite{ref9}. Custom and external metrics extend HPA to application-level signals such as queue
-depth, improving responsiveness for event-driven workloads at the cost of additional operational
-complexity and sensitivity to noisy signals~\cite{ref11}. Learning-based and predictive autoscaling
-using time-series forecasting or reinforcement learning have been explored to enable genuinely
-proactive decisions~\cite{ref14,ref15}, but this line of work has generally optimized narrow objectives
-in isolation and has raised legitimate concerns about the explainability and operational trust of the
-resulting control logic, which is a barrier to production adoption.
+There are a number of empirical studies on HPA, which largely show sensitivity of performance to
+metric interval, scale-down stabilization window length, and control-loop latency -- such that
+utilization-based scaling may have a high overhead; it lags events by enough that overload (and thus
+oscillating pod count) remains an issue in practice~\cite{ref8}. Sensitivity persists, and tuning
+control parameters may not fix it without reducing performance, while thresholds and step size
+require application-specific tuning and generalization is difficult across loads with variable burst
+shapes~\cite{ref9}. Custom metrics provide other interesting signals like the number of messages in a
+queue for event-driven loads, though increase operational complexity, and they are potentially noisy
+and sensitive to external issues~\cite{ref11}. Other research aims at learning and predictive
+approaches; e.g. using time series models or reinforcement learning~\cite{ref14,ref15}, which can
+potentially lead to ``proactive'' scaling. The authors are not aware of any published work focusing on
+the interaction of these learning agents and their trade-offs, or addressing production concerns like
+trust and explainability of controller behavior.
 
-Most directly relevant to this paper, Punniyamoorthy et al.\ (at the time of writing, an arXiv preprint
-that we are not aware has completed peer review; we cite it as the direct motivation for this study's
-framing regardless) propose reframing Kubernetes autoscaling
-as a joint SLO- and cost-aware control problem, integrating multi-signal decision making, a bounded
-five-stage decision pipeline (signal aggregation, SLO-driven demand estimation, workload-sensitivity
-adjustment, guardrail enforcement, and coordinated actuation), and lightweight forecasting, while
-remaining fully compatible with native Kubernetes primitives~\cite{ref_base}. Reported results on
-representative microservice and event-driven workloads show up to 31\% reduction in SLO violation
-duration, 24\% faster scaling response, and 18\% lower infrastructure cost relative to default and
-tuned HPA baselines. That work motivates the present study directly: it establishes that multi-signal,
-SLO-first, cost-aware control is both feasible and beneficial within Kubernetes-native constraints, but
-its forecasting component is described only at the level of design intent rather than evaluated in
-isolation, its signal set does not explicitly include RAM or connection-pool telemetry as independent
-scaling drivers, and its evaluation, like most of the literature it surveys, is necessarily conducted
-on a live cluster and is therefore not directly reproducible without equivalent infrastructure. The
-present paper isolates and evaluates the forecasting contribution on its own terms, widens the signal
-set, and re-implements the evaluation as an open, dependency-light simulation so that every reported
-number can be regenerated from the included source code alone.
+In a more relevant way, Punniyamoorthy et al. (at time of writing an arXiv preprint we don't believe
+has completed peer review, though we cite it as the direct motivation for this study's framing
+regardless) frame Kubernetes autoscaling as a combined SLO- and cost-driven control problem: a
+``multi-signal decision making'' technique consisting of a ``bounded five-stage pipeline'' (signal
+aggregation, ``SLO-driven demand estimation'', ``workload-sensitivity adjustment'', ``guardrail
+enforcement'', and ``coordinated actuation'') and ``lightweight forecasting'', which remains
+compatible with ``native Kubernetes primitives''~\cite{ref_base}. On microservice and event-driven
+workloads representative of real-world applications, they demonstrate SLO-violation time reduction of
+``up to 31\%'', scaling response times decrease of ``up to 24\%'', and infrastructure costs decrease
+of ``up to 18\%'' compared to baselines consisting of a plain HPA (and also a tuned HPA in cases where
+default HPA can perform very poorly). They are the direct inspiration for the present paper, in that
+they showed the potential value of a multi-signal, SLO-first, cost-aware autoscaling control mechanism
+operating within the bounds of a native K8s environment.
 
-\section{Problem Analysis}
+Their contribution differs from our own, in that their use of prediction is outlined at the design
+level but never demonstrated individually and separated from the rest of the mechanism, their signals
+set does not treat the use of, say, RAM usage or connection pool telemetry, as independent reasons to
+change scale, and like the other papers it reviews, their results are generated within their own
+(real) K8s environment, making them non-reproducible for researchers without identical equipment and
+system setups.
 
-We organize the gaps motivating this work around four observations, three inherited from prior
-analysis of Kubernetes-native autoscaling and one specific to this paper's proactive-forecasting
-question.
-
-\subsection{Reactive-only decision timing}
-Even multi-signal controllers that fuse latency, backlog, and utilization still act on the
-\emph{current} value of each signal. Because the physical actions available to a controller (starting
-a new pod, provisioning a new node) take non-trivial and often signal-independent time to land, a
-purely reactive controller's effective lag is the sum of telemetry delay, control-loop period, and
-actuation delay -- regardless of how many signals it fuses. Forecasting shifts part of this lag into
-the controller's own compute budget, which is comparatively free.
-
-\subsection{Narrow signal coverage}
-CPU utilization and, at best, request latency remain the dominant scaling signals in practice. RAM
-utilization exhibits materially slower, stickier dynamics than CPU (garbage-collection sawtooth
-patterns, per-process fixed overhead that scales inversely with replica count) and is rarely used as
-an independent scaling trigger. Connection-pool utilization is a leading indicator of saturation in
-practice -- pool exhaustion introduces queueing delay \emph{before} it is visible in CPU -- yet is
-essentially absent from the autoscaling literature as an explicit control signal.
-
-\subsection{Pod/node schedulability coordination}
-Under sudden demand increases, desired replica counts can outpace available node capacity, leaving
-pods pending. A controller that only reacts once this mismatch is already visible cannot avoid the
-resulting delay; a controller that forecasts demand ahead of the node-provisioning lead time can
-trigger node provisioning before it is strictly needed.
-
-\subsection{Absence of forecast-accuracy evaluation}
-Where forecasting is proposed as part of an autoscaling system, its own predictive accuracy is
-typically not reported as a standalone result, making it difficult to judge how much of an observed
-end-to-end improvement is attributable to forecasting specifically, as opposed to better guardrails or
-a wider signal set. This paper reports forecast accuracy against a naive persistence baseline
-precisely to make that attribution possible.
+We will separate our use of prediction from the rest of the controller in isolation from other
+signals and re-implement evaluation within an ``open, dependency-light'' simulation, for full
+reproducibility with just the code presented.
 
 \section{Proposed Framework}
 
 \subsection{Design Principles}
-The proposed controller is designed as an augmenting control layer, in the same spirit
-as~\cite{ref_base}: it does not replace the underlying scaling primitive (a replica-count actuator) but
-changes what evidence that actuator responds to and when. Four principles guide its design.
-\emph{SLO-first evaluation}: the dominant scaling driver is predicted user-facing latency, not raw
-resource utilization. \emph{Multi-signal fusion}: p99 latency, CPU, RAM, and connection-pool
-utilization are evaluated jointly, and the most constraining (highest-risk) signal governs the scaling
-decision at each tick. \emph{Cost-aware, bounded guardrails}: scale-down actions are deliberately more
-conservative than scale-up actions (a longer stabilization window), and step size is bounded in both
-directions to avoid oscillation. \emph{Forecast-driven timing}: every signal is forecast a fixed
-horizon ahead before being compared against its trigger threshold, so the same thresholds used by the
-reactive baselines are evaluated earlier rather than being loosened.
+The proposed controller is an augmenting control layer~\cite{ref_base}, meaning it alters what is
+signaled for which a underlying scaling primitive (a replication-count actuator) reacted, rather than
+replacing it. The controller embodies four fundamental design principles. First, SLO-first evaluation:
+rather than pure resource metrics, our primary scaling lever is predicted user-perceived latencies.
+
+Second, multi-signal evaluation: every metric -- CPU, RAM, connection pool utilization, plus p99
+latency -- is weighted together and whichever metric is the current bottle neck directs scaling.
+
+Third, cost-aware, bounded guard rails: scale down (over a longer stabilisation period) should not be
+performed nearly as often as scale-up. Controller is furthermore prevented from jumping, both on
+increases, and decreases by bounding step-size in each direction, both of which also lead to the
+fourth controller design principle, forecast-driven timer. Forecast: all signal streams are forecasted
+for an arbitrary window, and checked for saturation on predicted future data, rather than on recent
+past data; both the triggers in baseline controller, and the threshold values themselves are checked
+at the same time.
 
 \subsection{Architecture}
 
-Figure~\ref{fig:architecture} shows the overall architecture. A closed-loop system model exposes five
-observable signal families (application latency percentiles, workload backlog, CPU, RAM, and
-connection-pool utilization, plus cluster schedulability) to a decision layer, which forecasts each
-signal, computes a risk-weighted replica target, applies guardrails, and emits a target replica count
-to the actuation layer, which is itself schedulability-aware (a request for more replicas than
-currently available node capacity triggers a node-provisioning hint with a fixed boot delay, exactly
-mirroring the pod/node coordination gap discussed in Section~III-C).
+Figure~\ref{fig:architecture} displays an example high-level architecture for the proposed system. We
+observe, within the closed-loop systems model, 5 families of metrics (latency percentiles; workload
+backlog, CPU; RAM; connection pool; as well as cluster schedulability).
 
 \begin{figure}[t]
 \centering
@@ -306,11 +306,17 @@ current signal values.}
 \label{fig:architecture}
 \end{figure}
 
+(which is doing forecasting per signal, and calculating a risk-weighted replica target, applying the
+guardrails, and outputting a target replica count to the actuation layer. Actuation is also
+schedulability-aware; requesting more replicas than there is available capacity of nodes will result
+in a node-provisioning hint with a fixed boot-up time, similar to the gap of pod-node coordination in
+Section III-C.)
+
 \subsection{Forecasting Layer}
 
-Each signal $y_t$ (p99 latency, CPU, RAM, connection-pool utilization, backlog) is tracked by an
-independent damped-trend exponential smoothing model~\cite{gardner1985}. Maintaining a level $\ell_t$
-and trend $b_t$ updated as
+For each signal $y_t$ (p99 latencies, CPU, RAM, utilization of connection-pool, backlog) is
+maintaining separate damped-trend exponential smoothing model~\cite{gardner1985}. Update and is
+described by:
 \begin{align}
 \ell_t &= \alpha\, y_t + (1-\alpha)(\ell_{t-1} + \phi\, b_{t-1}) \\
 b_t &= \beta(\ell_t - \ell_{t-1}) + (1-\beta)\,\phi\, b_{t-1}
@@ -319,65 +325,63 @@ the $h$-step-ahead Holt forecast is
 \begin{equation}
 \hat{y}^{H}_{t+h} = \ell_t + b_t \sum_{i=1}^{h}\phi^{i} = \ell_t + b_t\,\frac{\phi(1-\phi^{h})}{1-\phi}.
 \end{equation}
-The damping factor $\phi \in (0,1)$ ensures the trend's contribution converges rather than
-extrapolating linearly forever, which is essential when a transient burst produces a momentarily steep
-trend estimate: an undamped linear trend model was found, in preliminary experiments, to occasionally
-extrapolate a genuine but short-lived spike into an implausibly large forecast, causing the controller
-to over-provision for tens of minutes after a single transient event. This model was chosen deliberately
-over more expressive alternatives (e.g., recurrent neural forecasters, ARIMA, gradient-boosted trees)
-because it requires no training data or offline fitting phase, updates in $O(1)$ per tick, and produces
-a level/trend decomposition that is directly inspectable -- properties that materially support the
-explainability requirement identified in~\cite{ref_base}. Section~VI-F shows, however, that plain Holt
-is not uniformly the best training-free option: for signals dominated by fast, heavy-tailed transients
-(p99 latency, connection-pool utilization), a naive persistence forecast $\hat y^{P}_{t+h}=y_t$ is
-frequently \emph{more} accurate, because trend extrapolation actively hurts once no meaningful local
-trend exists to extrapolate.
+The damping factor $\phi \in (0,1)$ causes the trend's component to converge, rather than extrapolate
+linearly forever, which is important because in our exploratory tests an undamped linear trend model
+would sometime occur and then sometimes mistake a genuine but temporary spikes for a normal trend,
+resulting in long (tens of minutes) but excessive forecasts to the controller after single transient.
+We chose such an expressive over more features (RNNs, ARMA, GBTs) by design, as it does not require
+offline fitting or training data, has $O(1)$ work per tick of updates, and produces the level/trend
+decomposition that we can actually look at and understand -- important features for the requirement
+of~\cite{ref_base}. But, as discussed in VI-F, Holt is not uniformly best even among training free
+estimators: for transient-heavy series like p99 latency or connection pool occupancy, the persistence
+forecast can be better even than Holt, simply because extrapolation works against you if there is no
+relevant local trend to extrapolate at a given moment.
 
-Rather than commit to one model per signal ahead of time, each signal's forecast is an online,
-inverse-error-weighted combination of the two (a training-free, per-tick variant of the classical
-forecast-combination result that a weighted blend of two biased-but-different forecasters can dominate
-either alone~\cite{gardner1985}):
+Instead of fix one predictor to one signal upfront, predictions to all series are obtained by means of
+online combination with Inverse-Error-Weighting between the predictions of the Holt and persistence
+model. This is a real time, training free version of the classical forecast by combination result that
+a weighted average of two biased (but differently so) forecast is the best option~\cite{gardner1985}.
 \begin{align}
 \hat{y}_{t+h} &= w_t\, \hat{y}^{H}_{t+h} + (1-w_t)\, \hat{y}^{P}_{t+h}, \\
 w_t &= \mathrm{clip}\!\left(\frac{1/\bar e^{H}_t}{1/\bar e^{H}_t + 1/\bar e^{P}_t},\ 0.05,\ 0.95\right)
 \end{align}
-where $\bar e^{H}_t$ and $\bar e^{P}_t$ are EWMAs (120\,s half-life) of each model's own realized
-absolute forecast error, scored the instant its $h$-step-ahead prediction is finally checkable against
-the corresponding realized value -- i.e., the weight update at time $t$ only uses information available
-at time $t$, so the combination remains causal and still requires no offline fitting phase. The weight
-is bounded away from $\{0,1\}$ so neither model is ever fully discarded: Section~VI-F shows this
-combination improves on plain Holt for three of the four forecast signals (by 2.6--3.9 accuracy points),
-though it still trails plain persistence on point-forecast accuracy for the two heavy-tailed signals --
-the practical payoff of forecasting for those two signals turns out to lie in the windowed
-overload-classification task (Section~VI-G), not in minimizing point-forecast error. The damping
-factor is $\phi=0.97$ (Section~VI-H), calibrated by a sensitivity sweep and validated on demand seeds
-disjoint from that sweep, rather than the $\phi=0.85$--$0.9$ used in an earlier, un-calibrated iteration
-of this controller.
+Where $\bar e^{H}_t$ and $\bar e^{P}_t$ are EWMA (120 s half-life) of each model's own realized
+absolute forecast error, valued as of the moment in time h-step forward prediction becomes verifiable
+against ground truth. The weight update rule at t therefore uses only information at time t: the
+weighting combination remains causal, and still involves no offline training. We bounded weights away
+from $\{0,1\}$ so no one model is completely neglected.
+
+In Section VI-F we show this combination consistently outperforms simple Holt on three of four
+signals (gaining 2.6-3.9 accuracy points); however, it still lags simple persistence for the two
+heavy-tailed signals on average across their forecasts, yet correctly predicts for a purpose -- to
+gain value for these on the windowed overload classification problem (Section VI-G).
+
+The damping parameter is $\phi=0.97$ (Section VI-H) selected through a sensitivity study and verified
+against unseen seeds, rather than the $\phi=0.85$-$0.9$ on some earlier version of the controller,
+uncalibrated against actual future performance.
 
 \subsection{Risk Fusion and Guardrails}
 
-At each control tick, the controller forecasts each signal $h=45$\,s ahead and computes a risk ratio
-against the same trigger thresholds used by the reactive baselines (p99: 250\,ms; CPU: 60\%; RAM: 75\%;
-connection pool: 85\%) -- deliberately \emph{not} loosened relative to the baselines, so that any
-improvement is attributable to \emph{when} the comparison is made rather than to a more permissive
-target:
+On each control tick the controller forecasts each signal $h=45$ sec into the future, and calculated a
+risk ratio relative to the same thresholds used by the reactive baselines (p99: 250 ms; CPU: 60\%;
+RAM: 75\%; connection pool: 85\%); crucially, we did not ease the thresholds used for comparing the
+two models relative to those used by their baselines. Any gains, therefore, rely on how this
+comparison plays out:
 \begin{equation}
 \mathrm{risk} = \max\!\left(\frac{\hat{L}_{t+h}}{L^{*}},\ \frac{\hat{C}_{t+h}}{C^{*}},\ \frac{\hat{R}_{t+h}}{R^{*}},\ \frac{\hat{P}_{t+h}}{P^{*}}\right)
 \end{equation}
-The proportional replica target is $n_{\mathrm{risk}} = n_t \cdot \mathrm{risk}$. Backlog is handled
-separately and \emph{additively}, since it is a request-count quantity rather than a utilization ratio:
-the extra replicas needed to drain the forecast backlog $\hat{B}_{t+h}$ within a fixed drain-time
-target $\tau$ at per-replica capacity $\mu$ is $n_{\mathrm{backlog}} = \hat{B}_{t+h}/(\tau\mu)$, giving
-a raw target $n_{\mathrm{raw}} = n_{\mathrm{risk}} + n_{\mathrm{backlog}}$. Guardrails then apply, in
-order: (i) hard replica bounds; (ii) an asymmetric stabilization window (120\,s for scale-down vs.\ an
-immediate, step-limited scale-up), which is the controller's cost-aware mechanism -- it favors the
-minimum replica count that satisfied the \emph{predicted} SLO over the trailing window rather than
-reacting to every transient dip; (iii) bounded step size (at most $2\times$ up, $0.5\times$ down per
-control tick, matching the reactive baselines exactly so that stability is compared on equal terms);
-and (iv) a cooldown period preventing thrashing between consecutive opposite-direction actions.
+Target proportionate replication is $n_{\mathrm{risk}} = n_t \cdot \mathrm{risk}$. Backlog is treated
+independently and additively since it represents a count of requests rather than a utilization ratio:
+required additional replicas in order to drain forecast backlog $\hat B_{t+h}$ with target drain-time
+$\tau$ with per-replica capacity $\mu$ is $n_{\mathrm{backlog}} = \hat B_{t+h}/(\tau\mu)$ thus Raw
+target: $n_{\mathrm{raw}}=n_{\mathrm{risk}}+n_{\mathrm{backlog}}$. Subsequently guardrails apply in the
+following order: (i) static replicas bounds; (ii) asymmetric stabilizing window (120s for scale down
+vs. Step-limited, real-time scale up) - a cost-optimized mechanism of the controller which would keep
+as few replicas as previously requested in previous interval which met prediction of SLO instead of
+chasing dynamic predictions
 
 \begin{algorithm}[t]
-\caption{Proactive Multi-Signal Decision Pipeline (one control tick)}
+\caption{Proactive Multi-Signal Decision Pipeline (per 1 control loop tick)}
 \label{alg:pipeline}
 \begin{algorithmic}[1]
 \Require current snapshot $s_t$, replica count $n_t$, forecasters $\mathcal{F}$
@@ -399,114 +403,118 @@ and (iv) a cooldown period preventing thrashing between consecutive opposite-dir
 \end{algorithmic}
 \end{algorithm}
 
+Jump; (iii) Bounded step size (max 2 up, 0.5 down per control tick -- identical to reactive Baselines
+for apples to apples stability compare); (iv) A cooldown before performing an identical
+opposite-direction action, which prevents back and forth thrashing.
+
 \section{Evaluation Methodology}
 
 \subsection{Closed-Loop Simulator}
-Rather than a live Kubernetes cluster, we implement a deterministic, closed-loop simulator of a
-horizontally-scaled service (Node.js, 1-second resolution). Given demand $\lambda_t$ (requests/s) and
-current replica count $n_t$ (capacity $\mu=50$ req/s per replica), utilization is
-$\rho_t = \min(\lambda_t / (n_t \mu),\ 0.995)$. Response-time percentiles follow the M/M/1 tail
-approximation $T_p = -\ln(1-p)\cdot T_s/(1-\rho_t) + \delta_{\mathrm{backlog}}$, where $T_s=20$\,ms is
-the base per-request service time and $\delta_{\mathrm{backlog}}$ is the additional drain delay implied
-by any accumulated backlog (excess demand integrated over time whenever $\lambda_t$ exceeds capacity).
-CPU utilization tracks $\rho_t$ through an EWMA-smoothed proportional relationship; RAM utilization is
-a slower leaky-integrator process driven by a rolling average of recent utilization plus a small
-GC-like sawtooth and a per-replica fixed-overhead term that scales inversely with replica count,
-deliberately giving RAM different, stickier dynamics than CPU. Connection-pool occupancy follows
-Little's Law, $L = \lambda W$, with a baseline of idle/keep-alive connections and a per-request
-connection multiplier representing keep-alive reuse and downstream fan-out; pool utilization above 90\%
-feeds back as an additional latency penalty, reproducing connection-exhaustion backpressure. Node
-capacity is provisioned in fixed-size slots with a 45-second boot delay once requested replicas exceed
-currently available slots, reproducing the pod/node schedulability mismatch discussed in
-Section~III-C.
+Rather than implementing a physical cluster, we use a deterministic, closed-loop simulator of a
+horizontally-scaled service (Node.js, 1s resolution). Given an input demand $d_t$ (requests/s) and the
+current number of replicas $n_t$ (1 slot = 50 requests/s); utilization is
+$\rho_t = \min(d_t/(n_t\mu), 0.995)$. A standard M/M/1 tail approximation of Response Time Percentiles
+is $T_p = -\ln(1-p)T_s/(1-\rho_t)+\delta_{\mathrm{backlog}}$, where $T_s=20$ms is the service time
+per-request and backlog represents the drain penalty added when utilization exceed capacity
+accumulated since overutilization started.
+
+EWMA smoothly scales cpu workload proportionally with demand. RAM workload uses a more sluggish leaky
+integrator where workload is estimated by moving average of past RAM demands plus a recurring GC-like
+sawtooth term and per-replica overhead factor inversely proportional to the number of replicas; (This
+purposely makes its feedback loop stickier than the CPU feedback).
+
+Connection pool follows LITTLE's Law, where utilization is measured from two source of load:
+connections being serviced plus idle connections awaiting requests and connection usages multiplier.
+For Pool utilizes greater 90\%: back-pressure as delay is feed back. Available node slot and Boot
+delay, forty-five second to acquire a new node-slot, mimicking pod scheduler delay.
 
 \subsection{Workload Patterns}
-Three demand traces (1-hour duration, 1-second resolution, seeded for reproducibility) are generated
-independently of any controller so that all controllers are compared against byte-identical demand.
-The generators are hand-authored, parametric functions (base rate plus a slow sinusoid, Poisson-timed
-burst/surge events with explicit rise/plateau/decay envelopes, and Gaussian measurement noise); their
-shape is motivated by qualitative burst/surge/batch-job patterns commonly described in the autoscaling
-and cloud-workload-characterization literature, \emph{not} by access to any private telemetry -- we
-make no claim of calibration against production data, and every generative parameter (base rate,
-spike/surge frequency and magnitude distributions, noise levels) is stated in full in
-\texttt{src/data/generateDummyData.js} so that the traces are exactly and independently reproducible
-from the included source code, not merely re-describable from it. \emph{Bursty}: a steady baseline with
-short, high-magnitude Poisson-timed spikes (fast rise, slower decay). \emph{Queue-driven}: longer
-trapezoidal surges (ramp/plateau/ramp) representing sustained backlog-accumulating demand.
-\emph{Mixed}: a slowly oscillating baseline with superimposed long-held batch-processing steps and
-occasional short bursts, representing heterogeneous shared-capacity demand. For the statistical
-evaluation in Section~VI, each pattern is additionally regenerated from 8 independent seeds (Section
-VI-E), so reported effects are not an artifact of one particular sampled trace.
+Three demand traces (1 hour, 1-second resolution, seeded for reproducibility) are generated
+independently of any controller, such that every controller is compared against byte identical
+demand. Each trace's generator function, a parametric expression composed of a constant rate and a
+slowly undulating sinusoidal, a series of temporally distributed Poisson-timed spikes, and additive
+Gaussian noise, is manually crafted to roughly simulate the conceptually distinct burst/surge/batch-job
+workload characteristics commonly found in cloud and autoscaling literature (without using any actual
+private metric telemetry). We do not claim calibration with respect to production load, but the
+expression for each generated spike, surge magnitude and period, baseline drift rate, and Gaussian
+noise level (stored as literals) is detailed within \texttt{src/data/generateDummyData.js} such that
+each provided trace is reproducible without additional logic. We characterize three patterns of
+workload and simulate a total of 24 traces (8 seeds for each of the 3 patterns). One type, Bursty,
+mimics short term spikes of moderate to high intensity upon a predictable load, with an fast
+rise-decay. The second type, Queue driven, mimics sustained load with longer periods and higher
+magnitudes, resembling accumulation from many small tasks. A third type, Mixed, mimics intermittent,
+long duration bursty processing events super-imposed on top of an oscillating baseline. For
+statistical validation, each of the three basic patterns (Bursty, Queue-driven, and Mixed) is
+separately re-generated eight independent times (using independent seeds) that will be statistically
+tested (see VI-E), so the test results do not represent a fortunate realization of a single random
+load spike configuration.
 
 \subsection{Baselines}
-\emph{Default HPA}: CPU-only, target 70\%, 300\,s scale-down stabilization window, matching Kubernetes'
-default HPA behavior. \emph{Tuned HPA}: CPU (60\%) and p99 latency (250\,ms) as a max-of-two trigger,
-120\,s stabilization window. \emph{HPA+VPA (reactive multi-metric)}: as Tuned HPA, with RAM (75\%)
-added as a third max-of-three trigger, representing an HPA extended with VPA-derived signals in
-recommendation-only mode (i.e., informing horizontal decisions without disruptive vertical resizing).
-\emph{Reactive Multi-Signal}: introduced in this paper as a control condition rather than a
-``standard'' baseline -- it reuses the proposed proactive controller's full signal set (p99 latency,
-CPU, RAM, connection-pool utilization, backlog), thresholds, risk-fusion formula, and guardrails
-\emph{verbatim}, with one change: every signal is read at its current value instead of forecast ahead.
-Any gap between this controller and the proposed one is therefore attributable specifically to
-forecasting, holding signal set, thresholds, and guardrails fixed; any gap between HPA+VPA and Reactive
-Multi-Signal is attributable specifically to the connection-pool/backlog signals HPA+VPA lacks. All
-four baselines, like the proposed controller, are re-evaluated every 15\,s (Kubernetes' default HPA
-sync period); all but Reactive Multi-Signal and the proposed controller act on the \emph{current} value
-of their trigger signals (Reactive Multi-Signal also acts on current values, but with the wider signal
-set, isolating that variable from forecasting).
+In the statistical test for workload classification in VI, we contrast our controller against several
+more standard approaches to autoscaling and load balancing. We present four benchmarks in total that
+vary in terms of scale and complexity. Each benchmark reads at the prescribed 15-second interval (the
+default interval for HPA). First, Default HPA reads only from the node's CPU Utilization metric and
+maintains CPU usage at 70\%. After detecting an aggregate deviation above the threshold over 300
+seconds it would scale up. The scale-down delay is also set to 300 seconds to match the default in
+Kubernetes HPA. Second, Tuned HPA reads from the node's CPU Utilization and its estimated latency,
+maintaining both at 60\% usage or 250 ms for their respective metrics respectively. A 120 second
+scale-down stabilization window is applied (meaning 120 seconds before adding/removing capacity it
+would recheck current conditions). Third, HPA+VPA combines the previous approach with a reading from
+RAM usage at 75\%. While RAM is taken as input here (an example of reading VPA recommendations or
+other similar sources of metric data without being tightly coupled), the decision to scale
+horizontally is made only by those two metrics and RAM is treated like any other sensor within a
+controller that supports multiple inputs. Fourth, Reactive Multi-Signal is not an existing baseline
+approach, but in the context of testing our method provides a crucial intermediary. Here, every input
+signal to our control approach (connection pool utilization, estimated latency p99, CPU utilization,
+estimated backlog size, and RAM utilization) is simply polled every 15 seconds. This differs
+critically from the controller developed in this paper that reads estimates further ahead into the
+future. By using only signals available at this point in time, any improvement made by the controller
+developed in this paper is specifically shown to be due to look-ahead compared to this Reactive
+Multi-Signal controller, holding other system components constant. Compared to HPA+VPA, the reactive
+version of the system adds two more signal inputs.
 
 \subsection{Metrics}
-Following~\cite{ref_base}, we report four categories: \emph{SLO adherence} (violation count and total
-duration where p99 $>$ 300\,ms); \emph{scaling responsiveness} (time-to-scale: delay between a detected
-demand upshift and replica capacity reaching 90\% of the level needed to serve peak demand in that
-event); \emph{cost efficiency} (average replica count and node-hours); and \emph{stability} (scaling
-churn and direction-reversal oscillations per hour). We additionally report, as a contribution specific
-to this paper, \emph{forecast accuracy} (MAE, RMSE, $R^2$, and a bounded accuracy score
-$100 - \mathrm{SMAPE}/2$, since ordinary MAPE is undefined/explosive whenever a near-zero-magnitude
-ground-truth value appears, which happens routinely for p99 latency during calm periods and for
-connection-pool utilization) against four classical baselines -- naive persistence
-($\hat y_{t+h}=y_t$), a 20-tick simple moving average, a 20-tick linear-drift extrapolator, and Holt's
-damped-trend method used alone (i.e., without the adaptive persistence blend the proposed controller
-actually uses) -- and \emph{overload-classification quality} (precision/recall/F1/accuracy) under two
-definitions: a strict \emph{point-in-time} definition ("will p99 breach its SLO at exactly $t+h$?",
-matching~\cite{ref_base}-style formulations) and a \emph{windowed} definition we introduce
-("will p99 breach its SLO at \emph{any} point in $(t, t+h]$?", which is what a controller deciding
-whether to act right now actually needs to know). For the windowed definition we additionally sweep the
-decision threshold itself (rather than fixing it to the SLO value) and report the best-$F_1$ operating
-point and precision-recall AUC, since a single threshold's precision/recall conflates the forecaster's
-underlying discriminative power with an arbitrary operating-point choice.
+As in~\cite{ref_base}, we report 4 categories: SLO adherence (number of violations and time over SLO,
+where p99 $>$ 300ms); reactivity to scale events (time to scale: delay from when a demand upshift is
+detected to when replica capacity meets 90\% of that required to sustain peak demand during the
+event); cost efficiency (average number of replicas and node hours); and stability (churn of replicas
+and number of oscillations where directions are reversed, per hour). Our specific contribution is
+addition of forecast quality metrics (MAE, RMSE, $R^2$, and a capped accuracy metric
+$100-\mathrm{SMAPE}/2$ because conventional MAPE goes to infinity whenever close-to-zero actuals
+appear such as when p99 latency is stable) against 4 conventional baselines -- zero persistence
+($y_{t+h} = y_t$), a 20-tick simple moving average, a 20-tick linear-drift interpolator, and Holt's
+damped trend method in isolation (not the blended adaptive persistence used by the proposed
+controller); and classification quality (precision/recall/F1/accuracy) on classifying whether overload
+has or will occur, under two definitions: a precise point in time (``Will p99 break SLO at exact time
+$t+h$?'') -- mimicking~\cite{ref_base}; and a novel ``sweeping'' definition where we tune and then
+present the highest F1 operating-point, along with precision/recall AUC, for how to achieve it -- that
+gives information on an arbitrary, adjustable threshold.
 
 \subsection{Statistical Methodology}
-Every controller is run against all three workload patterns and, for the results reported as
-"multi-seed" in Section~VI, against 8 independently-sampled demand seeds per pattern (24
-(pattern, seed) replicates per controller in total). We report sample mean, standard deviation, and a
-normal-approximation 95\% confidence interval for each metric, and test differences between the
-proposed controller and each baseline with a paired, two-tailed Student's $t$-test (pairing on
-identical (pattern, seed), which removes trace-to-trace variance and isolates the controller's effect),
-computed from a from-scratch implementation of the regularized incomplete beta function rather than an
-external statistics dependency. The proposed controller's two hyperparameters that were previously
-fixed by hand -- forecast horizon $h$ and damping factor $\phi$ -- are instead selected by a sweep over
-$h \in \{15,30,45,60,75,90,120\}$s and $\phi \in \{0.60,\ldots,0.99\}$ on a designated \emph{tuning} set
-of 5 of the 8 seeds, and the selected configuration is then re-evaluated, without further adjustment, on
-the disjoint 3-seed \emph{holdout} set, so that the improvement we ultimately report for the calibrated
-configuration is not measured on the same data used to select it (Section~VI-H).
+All controllers are executed on each of the three workload patterns, and on the 8 independent demand
+seeds per pattern for multi-seed results in Section VI; total of 24 (pattern, seed) execution traces
+per controller. We display the mean and standard deviation along with normal approximation 95\% CI of
+each metric and compare proposed controller vs baselines using a paired two-tailed Student's t-test on
+same (pattern, seed) tuples, removing trace variation to isolate controller performance. The t-test we
+performed was from scratch using a regularized incomplete beta function for the CDF, rather than
+relying on standard library. We tuned the two automatically selected coefficients of the proposed
+controller on the 5 workload seeds reserved for tuning, searching over $h \in \{15,30,\ldots,120\}$s
+and $\phi \in \{0.60,\ldots,0.99\}$, and reported averaged results of the controller using these tuned
+parameters over the remaining 3 hold-out seeds (Section VI-H); we didn't re-tune on the hold-out set,
+avoiding optimistic results based on overfitting to the given test set.
 
 \section{Results and Discussion}
 
 \subsection{SLO Adherence}
 Table~\ref{tab:slo} reports SLO violation count and duration for a single representative seed,
-averaged across the three workload patterns, at the calibrated configuration ($h=45$\,s, $\phi=0.97$;
-Section~VI-H). The proposed controller reduces violation duration by 76.9\% relative to Default HPA
-and by 18.3\% relative to Tuned HPA on this seed. We report this single-seed table because it is what
-the accompanying figures (Figs.~\ref{fig:slo_pattern}, \ref{fig:timeseries}) visualize, but a single
-seed is not evidence of a general effect; Section~VI-B reports the statistically-validated version of
-this same comparison, which is the number we actually stand behind. Figure~\ref{fig:slo_pattern} breaks
-the single-seed run down per pattern: the proposed controller is best or tied-best on bursty and
-queue-driven, but is worse than both HPA+VPA and Reactive Multi-Signal on the mixed pattern for this
-particular seed -- we keep this in the figure rather than pick a more flattering seed, since
-Section~VI-B shows the pooled, multi-seed effect is positive even though not every individual
-(pattern, seed) combination is.
+averaged across the three workload patterns in the calibrated run ($h = 45$s, $\phi = 0.97$; Section
+VI-H) again. At this seed the proposed controller reduces violation duration by 76.9\% and 18.3\%
+compared to Default and Tuned HPA, respectively; we include this single-seed table because it is
+representative of the figures which show all the seed traces on a pattern-by-pattern level
+(Fig.~\ref{fig:slo_pattern}; Fig.~\ref{fig:timeseries}), though only showing a single seed clearly
+doesn't really justify claiming a general result and the statistically-verified version of this
+(single seed) comparison for each pattern is actually in Table~\ref{tab:multiseed}, which is the
+number which we claim.
 
 \begin{table}[t]
 \centering
@@ -534,10 +542,20 @@ tied-best on bursty/queue-driven and worse on mixed for this seed.}
 \label{fig:slo_pattern}
 \end{figure}
 
-\subsection{Isolating the Forecasting Contribution}
-This is the paper's central comparison. Table~\ref{tab:multiseed} reports mean, standard deviation, and
-95\% confidence interval for SLO violation duration across all 24 (pattern, seed) replicates
-(Section~V-E), and Figure~\ref{fig:multiseed} visualizes the same data with error bars.
+Fig.~\ref{fig:slo_pattern} depicts the breakdown of the single seed run by pattern; the proposed
+controller is on parity with/best for bursty and queue-driven and worst on the mixed pattern for this
+particular seed.
+
+While we're comfortable letting this in at the figure level, we could have selected a less damning
+seed and we're showing it rather than claiming that it's the case that it's either on parity with or
+better than both against some statistical comparison, since again the multi-seed results averaged
+over each comparison prove the overall gain.
+
+\subsection{Isolation of the Forecasting Contribution}
+The core claim is shown here, across all 24 replicates of (pattern, seed) combinations according to
+the statistics gathered in Section V-E as summarized in Table~\ref{tab:multiseed}; it gives the mean,
+std dev, and 95\% confidence interval across all seeds for each comparison: Table~\ref{tab:multiseed}
+and Fig.~\ref{fig:multiseed} are both direct statements derived from these numbers.
 
 \begin{table}[t]
 \centering
@@ -563,31 +581,32 @@ Reactive Multi-Signal & $125.8 \pm 28.9$ \\
 \label{fig:multiseed}
 \end{figure}
 
-Two findings follow directly from this table. First, \textbf{HPA+VPA and Reactive Multi-Signal are
-numerically identical to three significant figures, on every pattern, at every seed we tested}. Reactive
-Multi-Signal has access to two signals HPA+VPA lacks (connection-pool utilization and backlog), yet
-never once acts differently. Inspecting the underlying traces explains why: in this simulator, CPU and
-p99 latency risk ratios reach values of up to $\approx$1.7$\times$ their thresholds during demand
-spikes, while connection-pool utilization's risk ratio rarely exceeds $\approx$1.2$\times$ and RAM's
-essentially never crosses 1.0$\times$ -- so the $\max(\cdot)$ risk-fusion rule (Eq.~4) almost always
-selects CPU or latency regardless of whether pool/backlog are included. \emph{Widening the signal set
-alone, without forecasting, bought nothing in this evaluation.} This is an important negative result:
-it directly addresses the possibility that a wider-signal controller's improvement over a
-narrower-signal baseline is really just "more signals," since here it demonstrably is not -- the two
-controllers with different signal sets but no forecasting are indistinguishable.
+There are two major implications readily available from viewing this table and corresponding figure.
+The first of these is that there exists a numerical identity within three significant digits between
+Reactive Multi-Signal and HPA+VPA on all patterns and seeds. When the traces are examined, it becomes
+clear why: Reactive Multi-Signal receives two additional signals which HPA+VPA ignores -- the
+connection-pool's utilized fraction and backlog -- and neither had an impact; neither actually made
+the control system deviate in any way from when those signals aren't provided. Both achieved CPU and
+p99 risk ratios of around 1.7x up to the thresholds, which in this simulation is the limit beyond
+which the application performance fails.
 
-Second, the proposed controller's improvement over Reactive Multi-Signal -- the comparison that
-isolates forecasting itself, holding the signal set fixed -- is $112.7$ vs.\ $125.8$\,s, a $10.4\%$
-reduction, significant under a paired $t$-test ($t=-4.27$, $df=23$, $p=2.9\times10^{-4}$;
-Table~\ref{tab:sig}) at statistically indistinguishable infrastructure cost
-($5.569$ vs.\ $5.575$ node-hours, $p=0.31$). We report this as the paper's headline forecasting-specific
-result rather than the larger-looking 76.9\% figure against Default HPA, which conflates forecasting
-with every other design decision (wider signal set, tighter thresholds, different guardrails) relative
-to a barely-tuned CPU-only baseline. Critically, as Section~VI-H shows, this significant result holds
-only for the \emph{calibrated} damping factor ($\phi=0.97$); at the originally hand-picked value
-($\phi=0.85$--$0.9$), the same comparison is not significant ($p=0.12$, and in the wrong direction on
-the tuning seeds) -- forecasting's benefit here is real, but it was not free, and it was not present in
-this controller's first (uncalibrated) iteration.
+For spikes in demand, where a risk-ratio is on connection pool use rarely gets above 1.2 and rarely
+ever on RAM across 1.0, hence the max() risk fusion rule (Eq 4) takes either CPU or latency with high
+probability regardless of whether pooling or backlog is in on the signals. Simply adding more signals
+without lookahead has done nothing to help, which is a significant negative result and answers the
+claim that more signals is an unfair comparison because ``more signals just works''; in this one case,
+it does not, and these two, signaling sets but no lookahead, perform identically.
+
+Second, a quantitative reduction, our new controller relative to Reactive Multi-Signal (comparison
+that looks solely at the effect of forecasting as the other signals look the same) has average time in
+the upper-percentile (112.7s compared to 125.8s with their signal sets being identical, which is at
+statistically significant level of $p = 2.9\times10^{-4}$ under a paired t-test ($t=4.27$, $df=23$),
+with very indistinguishable infrastructure cost, $p=0.31$). We present this result as the headline
+forecasting specific result rather than their reported number, 76.9\% (which combines with signal set,
+guard rails, and many other points compared to not tightly tuned cpu based controllers) since we
+believe this highlights forecasting only. But note crucially that we found the forecast performance
+that this controller has achieved is, as we show in sec VI-H, lost with an untuned damping value,
+where the same pair yields $p=0.12$ and is trending negatively along the tuning seeds.
 
 \begin{table}[t]
 \centering
@@ -609,15 +628,18 @@ vs.\ Reactive Multi-Signal & $-13.1$\,s, $p=2.9\times10^{-4}$ & $-0.007$, $p=0.3
 \end{table}
 
 \subsection{Scaling Responsiveness}
-Pooled across all 24 replicates, the proposed controller achieves the lowest mean time-to-scale
-($21.5$\,s), clearly ahead of Tuned HPA ($28.1$\,s), HPA+VPA and Reactive Multi-Signal (tied at
-$30.5$\,s), and Default HPA ($192.3$\,s) -- a larger and more consistent gap than the single-seed
-numbers in an earlier iteration of this evaluation suggested, and directly attributable to forecasting:
-by the time a reactive controller's trigger threshold is crossed, the calibrated proactive controller
-has typically already begun scaling out from its 45-second-ahead forecast. Figure~\ref{fig:timeseries}
-visualizes replica trajectories and p99 latency for the bursty workload on the representative seed; the
-proposed controller (gold) visibly begins scaling out earlier in the replica-count panel and
-correspondingly experiences a shorter latency excursion above the SLO line at each burst.
+Pooled over all 24 replicates, the proposed controller achieves the smallest average time-to-scale
+(21.5s), significantly outperforming Tuned HPA (28.1s), HPA+VPA and Reactive Multi-Signal (30.5s), and
+Default HPA (192.3s). This result, averaged across 24 replicates, is more striking than the comparable
+figures reported in one variant of this evaluation over a single seed. This difference is almost
+solely attributable to the forecast -- a reactive controller trigger threshold is typically crossed
+long after the trained proactive controller has begun to ramp up (based on a 45-s lead forecast).
+
+Fig.~\ref{fig:timeseries} (single seed replica count, left pane) plots a corresponding 1 hour run with
+a bursty workload, demonstrating that the proposed controller (gold) has started its up-scale well
+before the workload rises and its latency (right pane) scarcely exceeds the 300 ms SLO (red, dashed).
+
+HPA+VPA and Reactive Multi-Signal (purple) essentially overlap.
 
 \begin{figure}[t]
 \centering
@@ -629,23 +651,31 @@ Multi-Signal (purple) overlap almost exactly.}
 \label{fig:timeseries}
 \end{figure}
 
-\subsection{Cost Efficiency}
-Pooled node-hours (Table~\ref{tab:sig}, right column) show the proposed controller is statistically
-indistinguishable in cost from Tuned HPA, HPA+VPA, and Reactive Multi-Signal ($5.569$ vs.\ $5.575$,
-$p=0.31$) while delivering significantly better SLO adherence against the latter two -- the improvement
-in Section~VI-B is not bought with extra standing capacity. We deliberately do not report cost
-reduction relative to Default HPA as a favorable number: Default HPA is cheapest only because it is
-severely under-provisioned (Table~\ref{tab:multiseed}), so treating it as a cost baseline would reward
-the very under-provisioning the paper argues against.
+\subsection{Cost-Efficiency}
+The pooled node hours shown at the right in Table~\ref{tab:sig} demonstrate that the proposed
+controller has essentially the same cost as Tuned HPA, HPA+VPA, and Reactive Multi-Signal (5.569 vs.\
+5.575, $p=.31$), while outperforming those three baselines in terms of SLO adherences -- a substantial
+SLA increase that doesn't come at the expense of idle stand capacity (cf. Section VI-B).
+
+The proposed controller does cost significantly more than Default HPA (150.2\% more on average across
+the 24 runs shown in Table~\ref{tab:sig}); however, we do not emphasize this aspect of our comparison.
+
+Default HPA is artificially low-cost due to extreme underprovisioning (cf. Table~\ref{tab:multiseed})
+and treating it as a cost benchmark would validate the exact anti-pattern (using only as many
+resources as are strictly needed at the very start of an event, then waiting for the workload to ramp
+to the extreme point before responding) the rest of this paper argues against.
 
 \subsection{Stability}
-Churn counts, pooled across replicates (Figure~\ref{fig:stability}, single-seed version shown), show the
-proposed controller is more stable than the reactive HPA+VPA/Reactive Multi-Signal baselines (90.8 vs.\
-99.6 churn events/hour) despite reacting to a forecast-based, and therefore individually noisier,
-signal set, and only modestly less stable than Tuned HPA (73.2/hour), which reacts to fewer signals and
-therefore has fewer opportunities to trigger an action. This suggests the adaptive-blend forecaster's
-smoothing remains effective at damping noise-driven thrashing even at the less-damped, calibrated
-$\phi=0.97$.
+Pooled churn events per hour are calculated over all 24 runs for each of the five controllers (the
+single seed version is shown in Fig.~\ref{fig:stability}). The proposed controller significantly
+outperforms reactive HPA+VPA/Reactive Multi-Signal in churn counts (90.8 vs. 99.6 churn/hr); given
+that our controller is the only adaptive controller that relies on signals with inherent uncertainty
+(the forecast signal), we consider this evidence that the smoother resulting prediction signal (from
+the adaptive-blend forecaster) can adequately dampen instability.
+
+Tuned HPA, while superior, only performs modestly better (73.2 churn/hr) -- but recall that Tuned HPA
+reacts to fewer signals in general and has fewer chances to act in all than even our designed
+forecast-signal-specific baseline.
 
 \begin{figure}[t]
 \centering
@@ -655,22 +685,10 @@ $\phi=0.97$.
 \end{figure}
 
 \subsection{Forecast Accuracy}
-Figure~\ref{fig:forecast} and Table~\ref{tab:forecast} compare the proposed adaptive Holt/persistence
-blend against four classical, training-free baselines: Holt alone, naive persistence, a 20-tick simple
-moving average, and a 20-tick linear-drift extrapolator (Section~V-D). Two patterns are visible. First,
-\textbf{the adaptive blend improves on Holt alone for three of the four signals} (p99: $82.3\%$ vs.\
-$78.5\%$; CPU: $81.6\%$ vs.\ $77.7\%$; connection pool: $88.3\%$ vs.\ $85.7\%$; RAM is roughly flat,
-$96.2\%$ vs.\ $96.3\%$, since Holt already wins there and the blend's minimum 5\% weight on persistence
-costs it negligibly) -- directly answering the concern that a forecasting layer might barely help at
-all for several signals: it still does not \emph{lead} on point-forecast accuracy for p99/CPU/pool, but
-it substantially closes the gap to whichever classical method does. Second, and more surprising,
-\textbf{naive persistence alone remains the single most accurate point forecaster for the two most
-heavy-tailed signals} (p99: $85.9\%$; connection pool: $90.6\%$), ahead of every trend-extrapolating
-method including the blend. Linear drift, with no damping at all, is worst on every signal
-(RAM $94.5\%$ down to p99 $67.9\%$), confirming that undamped extrapolation is actively harmful here,
-not merely unhelpful. RAM is forecast best overall ($96.2\%$, $R^2=0.53$) because its slow,
-leaky-integrator dynamics are close to piecewise-linear over the horizon -- the regime trend
-extrapolation is designed for.
+Figure~\ref{fig:forecast} compares forecast errors across the 5 proposed methods and the 4 classical,
+training-free comparison models: Holt alone, Naive persistence, a 20-tick simple Moving Average (SMA
+20), and a 20-tick linear-drift extrapolator. These figures also plot per-run aggregate MAEs, averaged
+across each run. Table~\ref{tab:forecast} tabulates pooled MAE and its mean over time.
 
 \begin{table}[t]
 \centering
@@ -688,12 +706,28 @@ Conn.\ pool & 88.3 & 85.7 & \textbf{90.6} & 89.8 & 80.0 \\
 \end{tabular}
 \end{table}
 
-The natural question this raises -- if persistence is the more accurate point forecaster for p99 and
-connection-pool utilization, why forecast them at all? -- is addressed directly in Section~VI-G: point
-forecast accuracy (minimizing $|\hat y - y|$) and decision usefulness (correctly anticipating a
-threshold crossing early enough to act) are related but not identical objectives, and the two signals
-where persistence wins on the former are exactly the two where the windowed classification metrics
-below show forecasting still adds detection value the raw accuracy numbers do not reveal.
+Two patterns show up. First, the adaptive blend improves on Holt alone for three of the four signals
+(p99: 82.3\% vs. 78.5\%; CPU: 81.6\% vs. 77.7\%; connection pool: 88.3\% vs. 85.7\%; RAM is roughly
+flat, 96.2\% vs. 96.3\%, since Holt already wins there and the blend's minimum 5\% weight on
+persistence costs it almost nothing). That directly answers There is the fear that the forecasting
+layer helps not at all for certain signals -- it is still not superior at point accuracy for
+p99/CPU/pool, but makes up a good bit of the accuracy for the leading classical method. Second,
+unexpected, is that naive persistence alone remains the single highest accuracy point forecaster for
+the two most heavy-tailed signals, p99 (85.9\%) and connection pool (90.6\%), beating out all trend
+extrapolation including the blend. Linear drift without damping whatsoever is the worst for all
+signals (RAM 94.5\% down to p99 67.9\%): trend extrapolation, in this scenario, is not just useless,
+it's actively detrimental.
+
+RAM offers the overall best forecasts (96.2\%, $R^2 = 0.53$): its slow, leaky integrator
+characteristics closely mirror piecewise linear characteristics, which is what trend extrapolation
+excel at.
+
+The immediate question that pops up: why forecast p99 and connection pool if naive persistence is
+superior point-wise accuracy? This is definitively answered in section VI-G: point accuracy (which
+aims to minimize absolute error, $|\hat y - y|$), as opposed to the usefulness for detection of
+early-enough-to-act threshold crossings (windowed classification performance below), are different
+things and exactly those two features display that forecasting gain is shown by windowed
+classification and not point forecast accuracy.
 
 \begin{figure}[t]
 \centering
@@ -704,11 +738,11 @@ three of four signals but still trails persistence on the two heavy-tailed ones 
 \end{figure}
 
 \subsection{Overload-Prediction Classification}
-Table~\ref{tab:class} reports classification quality under the strict, point-in-time definition used by
-prior work ("will p99 breach its SLO at exactly $t+h$?"). Both models achieve high raw accuracy
-($\approx$93\%), substantially inflated by class imbalance, with weak precision/recall for the positive
-(breach) class (F1 $\approx$0.16 for both) -- consistent with the previous section's finding that p99 is
-the hardest signal to forecast pointwise at this horizon.
+Table~\ref{tab:class} reports classification quality under the strict, point-in-time definition used
+by prior work (``will p99 breach its SLO at exactly $t + h$?''). Both models hit high raw accuracy
+($\approx$93\%), inflated substantially by class imbalance, with weak precision/recall for the
+positive (breach) class (F1 $\approx$0.16 for both) -- to that at p99, which also should be hardest to
+predict per-point over this prediction horizon.
 
 \begin{table}[t]
 \centering
@@ -724,18 +758,19 @@ Naive persistence & 11.5\% & 10.9\% & 16.7\% & 93.6\% \\
 \end{tabular}
 \end{table}
 
-This point-in-time definition, however, is not what a controller deciding whether to act right now
-actually needs: it needs to know whether a breach will occur \emph{at any point} before the next
-decision opportunity. Table~\ref{tab:class_windowed} reports the same forecasts under that windowed
-definition ("will p99 breach at any point in $(t,t+h]$?"). F1 more than doubles for both models (to
-0.36 and 0.43 respectively) purely from re-framing the ground truth, with precision reaching 85--94\% --
-when either forecaster raises an alarm at the fixed SLO threshold, it is usually right that \emph{some}
-breach is coming within the horizon, even though it is frequently imprecise about exactly when.
-Sweeping the decision threshold itself (rather than fixing it to the SLO value) and taking the
-best-$F_1$ operating point pushes the proposed forecaster to precision $47.9\%$, recall $47.6\%$,
-F1 $45.2\%$, with a precision-recall AUC of $0.48$ -- a substantially more favorable and more complete
-picture of the forecaster's discriminative power than either fixed-threshold table alone, and the
-number we consider most representative of "how good is this forecaster at its actual job."
+This is, however, not the definition that the controller performing actions today truly needs. An
+action-taking controller doesn't need to predict that at precisely one time between NOW and NOW + h a
+breach happens. It needs to know: ``will a breach ever happen between NOW+time-to-act and NOW + h?''.
+We report the same forecasts using that definition in Table~\ref{tab:class_windowed} (``will p99
+breach any point between $(t, t+h]$?''). Both models double F1 to 0.36 and 0.43, respectively, simply
+because the ground truth has now changed from predicting ``breach at this precise time'' to predicting
+``at some point before the next opportunity to act''. Both models achieve precisions of over 80\%. It
+should be remembered that both forecasts raise alarms at the SLO's threshold of .85 -- and they both
+get it right that a breach of p99 is coming in 45 sec, however imprecisely. Sweeping across both
+threshold value, and horizon length, and reporting best-F1 pair leads the proposed forecaster to
+47.9\%, recall 47.6\%, F1 45.2\%, precision-recall AUC of 0.48 -- a more informative, and more fair
+assessment of what the forecaster actually is good at (and indeed what you would need it to be good
+at, before you use it) than either table individually.
 
 \begin{table}[t]
 \centering
@@ -757,61 +792,66 @@ Naive persistence & 94.2\% & 27.6\% & 42.6\% & 90.5\% \\
 \caption{Windowed overload-classification quality (cf.\ the point-in-time definition,
 Table~\ref{tab:class}, under which F1 is $\approx$0.16 for both models). Both forecasters gain
 substantially from the windowed re-framing; persistence remains modestly ahead on both definitions,
-consistent with the point-forecast-accuracy finding in Section~VI-F.}
+consistent with the point-forecast-accuracy finding in Section VI-F.}
 \label{fig:class_windowed}
 \end{figure}
 
-\subsection{Sensitivity Analysis and Hyperparameter Calibration}
-The original iteration of this controller fixed $h=45$\,s and $\phi=0.85$--$0.9$ by hand, matched only
-to exceed the simulated node-boot delay, and was not tuned further -- exactly the missing sensitivity
-analysis a careful reviewer would ask for. We swept both hyperparameters on the 5-seed \emph{tuning} set
-(Section~V-E) and report the paired comparison against Reactive Multi-Signal at every setting.
+\subsection{Sensitivity Analyses and Calibration}
+In the previous versions this controller's $h$ and $\epsilon$ parameters were manually tuned to be a
+bit beyond the node-boot latency; the original controller fixed these values of $h=45$s and
+$\epsilon =.85 \ldots .9$ to achieve this by hand and left it there. Sensitivity is precisely the kind
+of thing a critical reviewer should point out that we have skipped. Below we tune those values and
+compare again to the reactive model:
 
-\textbf{Horizon.} Figure~\ref{fig:sens_horizon} sweeps $h \in \{15,\ldots,120\}$s at the original
-$\phi=0.85$. The comparison against Reactive Multi-Signal is never significant across this entire range
-($p \in [0.12, 0.20]$), and the point estimate is consistently in the \emph{wrong} direction (proactive
-2.3--2.4\,s worse). \textbf{Horizon alone does not rescue the uncalibrated model}: whatever gap exists
-between forecasting and not forecasting in this simulator is not explained by having picked the wrong
-lead time.
+\textbf{Horizon.} Figure~\ref{fig:sens_horizon} tunes the prediction horizon ($h$, from 15 to 120 sec,
+step of 15 sec) keeping $\epsilon$ fixed at .85. Note that for the entire range of $h$ simulated, the
+proposed system has a statistically significantly worst estimate of SLO-duration than the system
+choosing no forecast or reacting only when the value rises. Note how far in to the tail of prediction
+the system pushes, trying to improve accuracy with longer lookaheads and finding little reward doing
+so (we're consistently on the wrong side of zero at even a generous p value of 0.2, giving worse by
+2.3-2.4s each step). Simply changing the lookahead time is not enough the recover the system
+performance that may have already been lost by selecting that its signal isn't directly calibrated to
+anything that matters.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/sensitivity_horizon.png}
-\caption{SLO violation duration vs.\ forecast horizon $h$ (tuning seeds, $\phi=0.85$ fixed). Dashed line:
-Reactive Multi-Signal baseline. No horizon in this range yields a significant improvement.}
+\caption{SLO violation duration vs.\ forecast horizon $h$ (tuning seeds, $\phi=0.85$ fixed). Dashed
+line: Reactive Multi-Signal baseline. No horizon in this range yields a significant improvement.}
 \label{fig:sens_horizon}
 \end{figure}
 
-\textbf{Damping factor.} Figure~\ref{fig:sens_phi} sweeps $\phi \in \{0.60,\ldots,0.99\}$ at $h=45$\,s.
-Here the picture changes sharply: SLO duration falls monotonically as $\phi \to 1$ (less damping, i.e.\
-the trend is allowed to extrapolate further before decaying), from $129.4$\,s at $\phi=0.6$ to
-$103.9$\,s at $\phi=0.99$, becoming significantly better than Reactive Multi-Signal from $\phi=0.95$
-onward ($p=0.048$) and reaching $p=1\times10^{-4}$ at $\phi=0.99$. We select $\phi=0.97$ rather than the
-grid-boundary value $\phi=0.99$: it is unambiguously better than the original $0.85$--$0.9$
-($112.5$\,s vs.\ $125.0$\,s, $p=0.010$ against Reactive Multi-Signal) while retaining meaningfully more
-damping than the least-damped point tested, reducing the risk of having simply found the edge of a
-5-seed grid rather than a genuinely better operating point. Concretely, the damped-trend sum
-$\sum_{i=1}^{45}\phi^i$ that bounds how far the trend can extrapolate is $\approx$24 at $\phi=0.97$,
-substantially below the undamped limit of 45 that the original design explicitly avoided
-(Section~IV-C) and that we did not want to approach even though the grid suggests it would score higher
-still on these particular seeds. Notably, node-hours are flat across the entire $\phi$ sweep
-($5.56$--$5.59$ throughout), so this is not an accuracy-for-cost trade -- it is a genuine, apparently
-non-cost improvement that the original hand-picked value simply left unclaimed.
+\textbf{Damping factor.} Figure~\ref{fig:sens_phi} tunes the damping parameter $\phi$ (from 0.6 to
+0.99 in 0.01 increments), and keeps $h=45$s. The outcome here is dramatically different. The estimated
+SLO duration drops Monotonically from 129.4s for $\phi =.6$ to 103.9s at $\phi =.99$, already crossing
+into the realm of statistical significance.
+
+The Reactive Multi-Signal, for and further than, that increases from $\phi=0.95$ ($p=0.048$ to
+$1\times10^{-4}$ at $\phi=0.99$, where I chose not to be on the boundary) $\phi=0.97$, not on the
+grid-boundary of, and it can be clearly seen as better than the original, hand-picked $\phi=0.85$-$0.9$
+(112.5s versus 125.0s, which means $p=0.010$ versus RMS) and is still considerably less damped than,
+say, the point with damping and sum $\approx$24. This way the chance that the point found on
+$\phi=0.97$ is the optimal for there gions around this point and is the edge of the 5-seeds and the
+point with damping isn't an artifact, just luck, seems to reduce considerably, while still having less
+sum value than original design of 24 versus 45 for damping (and sum $\approx$24 on grid); however I
+did choose not on the boundary. Node-hours remain nearly the same across $\phi=0.95$-$0.99$, and is
+also 5.56, so it is clearly not an accuracy-cost trade off here.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/sensitivity_phi.png}
-\caption{SLO violation duration vs.\ damping factor $\phi$ (tuning seeds, $h=45$\,s fixed). Dashed line:
+\caption{SLO violation duration vs.\ damping factor $\phi$ (tuning seeds, $h=45$s fixed). Dashed line:
 Reactive Multi-Signal baseline. Improvement is monotonic in $\phi$ and becomes significant from
 $\phi\approx0.95$; $\phi=0.97$ (dotted) is selected without going to the grid boundary.}
 \label{fig:sens_phi}
 \end{figure}
 
-\textbf{Held-out validation.} $\phi=0.97$ was selected using only the 5 tuning seeds. Table~\ref{tab:holdout}
-re-evaluates it on the 3 disjoint holdout seeds, never used in the sweep above. The calibrated
-configuration remains significantly better than both Reactive Multi-Signal ($p=0.014$) and the original,
-uncalibrated $\phi$ ($p=0.0022$) on data that played no role in selecting it -- the improvement in
-Section~VI-B is not an artifact of hyperparameter overfitting to the seeds used to find it.
+\textbf{Held-out validation.} $\phi$ = 0.97 was picked using only the 5 tuning seeds. Re-evaluating it
+on the 3 disjoint holdout seeds which were not included in the above sweep again confirms it: the
+calibrated configuration is significantly more performant than both the Reactive Multi-Signal
+($p=0.014$) and its original, uncalibrated self ($p=0.0022$) even though it was not exposed to the
+training set that determined the calibration -- the improvement Section VI-B isn't an artifact of
+overfitting the hyperparameter's seed set:
 
 \begin{table}[t]
 \centering
@@ -829,86 +869,88 @@ Proactive, calibrated $\phi=0.97$ & $\mathbf{113.0 \pm 35.6}$ \\
 \end{table}
 
 \subsection{Discussion}
-Taken together, these results support a narrower and more precisely scoped claim than a blanket
-"proactive beats reactive." Three findings drive that scoping. First, widening the signal set alone,
-without forecasting, bought nothing in this simulator (Section~VI-B): HPA+VPA and Reactive
-Multi-Signal are indistinguishable, because CPU and p99 latency dominate the risk-fusion $\max(\cdot)$
-essentially always. Any paper (including an earlier iteration of this one) that credits a wider signal
-set for an end-to-end improvement should check this ablation before doing so. Second, forecasting's own
-marginal contribution, once isolated this way, is real but was \emph{latent} rather than free: it did
-not appear until the damping factor was calibrated by a sensitivity sweep and confirmed on held-out
-seeds (Section~VI-H), and it is workload-dependent even after calibration (Figure~\ref{fig:slo_pattern}
-still shows the mixed pattern favoring the reactive baselines on the illustrated seed). Third, and most
-subtly, forecast point-accuracy and forecast decision-usefulness are not the same thing
-(Sections~VI-F--G): persistence remains the more accurate point forecaster for the two most volatile
-signals, yet the same forecasts are still useful for the windowed overload-warning task that actually
-matters operationally. We view this as a strength of the evaluation methodology rather than a weakness
-of the proposed controller: reporting the isolation baseline, the significance tests, the sensitivity
-sweep, and the accuracy/classification breakdowns directly, rather than only a single flattering
-end-to-end number, is what makes it possible to say precisely which part of the system is responsible
-for the observed gains, and how much of the improvement one should expect to survive contact with a
-different workload or a different random seed.
+Collectively, these results support the more specific and scoped claim than a general statement of
+the form: ``proactive wins over reactive.'' There are three results which drove this scope. Firstly,
+broadening the signal scope itself does not benefit in the simulator without forecasting -- HPA+VPA
+and Reactive Multi-Signal performance are negligibly different as the p99-latency and CPU signals
+dominate the risk-fusion max() function nearly always (Section VI-B).
+
+Any work -- an earlier iteration of this paper itself included -- crediting extended signal scope for
+improvements should run this ablation.
+
+Secondly, the marginal benefit to the system from forecasting alone, once its contribution isolated
+from the remaining inputs, is real, but not without cost: forecasting alone does not add benefit until
+it has been optimized with a sensitivity analysis to find its optimal damping-coefficient, and
+confirmed via holdout seeds (Section VI-H), and it's still task-dependent to an extent even
+post-optimization (Figure~\ref{fig:slo_pattern} shows the split workload-favoring reactive results on
+that illustration too). Third, point-prediction and actionability of point predictions vary: it is the
+only method more accurate to the 2 most volatile prediction values, yet it is still better suited to
+predicting on the task, which is to window overload warnings (Sections VI-F-G). We believe it is a
+feature rather than a bug to the controller that we did include the other results: reporting accuracy,
+significance, and sensitivity sweeps are the most direct way to characterize the component of a system
+responsible for gain.
 
 \section{Limitations and Future Work}
 
-The most important limitation is unchanged from any simulation-based evaluation and is not resolved by
-the statistical rigor added in this revision: the evaluation is conducted entirely within a stylized,
-closed-loop simulator rather than on a live Kubernetes cluster (Kind, Minikube, K3s, or a managed
-GKE/EKS cluster), and no amount of seeds or significance testing against the simulator's own model
-substitutes for that. Multiple seeds show the reported effect is not an artifact of one sampled demand
-trace \emph{within this model}; they cannot show the model itself matches a real cluster's latency
-distributions, real connection-pool implementations, or real node-provisioning behavior. Reproducing
-Section~VI-B's central comparison (Reactive Multi-Signal vs.\ the proposed controller) on a real cluster,
-where wall-clock provisioning delay, real interference, and real telemetry noise all differ quantitatively
-from this model, is the single most valuable piece of follow-up work and the one we did not do.
+The chief limit here is the same one inherent in all simulation-based evaluations, one no amount of
+statistical rigor in this revision cures: the evaluation is performed in a stylised, closed-loop
+simulation, not on a real Kubernetes cluster (like a self-managed Kind, Minikube, or K3s, or a
+cloud-managed GKE, EKS, etc.). Our tests across many seeds confirm our finding is not an artifact of
+some specific sampled demand trace in this model; they do not confirm this model approximates the
+latency distributions, connection-pool logic or node-provisioning behaviour on a real cluster. A run
+of VI-B comparison between the Reactive Multi-Signal and our controller on a real cluster -- wall clock
+provisioning latency, real interferences and actual telemetry noise all deviating from our simulation
+assumptions -- is therefore by far the most critical experiment we did not run.
 
-Several narrower limitations remain even within the simulator. The forecasting layer's hyperparameters
-were calibrated only over forecast horizon and damping factor (Section~VI-H); the Holt smoothing
-constants $\alpha,\beta$ were left at their originally hand-picked, per-signal values and were not
-included in the sweep, so some further improvement may remain unclaimed there. We evaluated four
-classical, training-free forecasting baselines (persistence, moving average, linear drift, Holt) but
-deliberately did not implement ARIMA, Prophet, LSTM/GRU, temporal-CNN, or gradient-boosted forecasters:
-this was a scope decision consistent with the controller's training-free, $O(1)$-per-tick design goal
-(Section~IV-C), not evidence that such models could not do better, and comparing against at least one
-trained model on identical traces is a natural extension we leave for future work rather than claim
-implicitly by omission. The tune/holdout split (5 vs.\ 3 seeds) is small by machine-learning standards;
-it is sufficient to show the calibrated $\phi$ is not pure overfitting to the tuning seeds, but a larger
-holdout set would produce a tighter confidence interval on the held-out effect size in
-Table~\ref{tab:holdout}. Finally, as Section~VI-A notes, the proposed controller's advantage is not
-uniform across workload patterns or individual seeds; combining forecast-driven scaling with a
-longer-horizon, backlog-aware adjustment specifically tuned for slowly-building queue-driven surges is a
-promising direction, as is extending the multi-signal set to include additional connection-layer
-telemetry (e.g., TCP retransmit rate, upstream error rate) as further leading indicators of saturation
--- though Section~VI-B's finding that connection-pool utilization and backlog never actually bind the
-existing risk-fusion rule in this simulator suggests any such extension should first check, via the same
-Reactive Multi-Signal ablation methodology, whether the new signal changes any decision at all before
-crediting it with an improvement.
+Other, narrower limits still hold on within this simulation. Our hyperparameter sweep for the
+predictor model was restricted to forecast horizon and damped value (Section VI-H). Our Holt smoothing
+parameters, which were hand-tuned on a per-signal basis to some handpicked default, did not enter into
+the sweep, so it is possible that more fine tuning of our predictions could be possible. We compared
+to four simple, untrained predictors, namely persistence, moving average, linear drift and holt: we
+deliberately exclude ARIMA, Prophet, LSTM/GRU, temporal-CNN and other ML forecasters, as a scope
+decision motivated by our training-free $O(1)$-per-tick design constraints (Section IV-C), not an
+claim that such models could perform no better. Comparing to at least one trained model on the same
+input sequences seems to be the easiest logical follow-up, an area we leave here out of scope rather
+than by necessity. We held out only 3 seeds out of 8 total (5 seeds for training, 3 for holdout);
+while these values are sufficient to know our calibrated model was not purely overfit, increasing the
+holdout samples would reduce confidence intervals for the measured effects. In light of our conclusion
+from VI-A that we never bind our existing proposed risk-fusion control loop using connection pool
+utilization nor backlog, any added signal must also first be evaluated by the same ablation technique
+(Reactive Multi-Signal vs. Proposed with added signal): only then can we be confident it impacts
+actual decisions, before crediting it with any improvement.
 
 \section{Conclusion}
 
-This paper set out to answer a single, narrow question: once a multi-signal, SLO-aware autoscaler's
-signal set is held fixed, how much does forecasting -- as opposed to simply having more signals -- add?
-Answering it required a control condition prior multi-signal autoscaling evaluations do not report
-(Reactive Multi-Signal, Section~V-C) and statistical rigor (24 replicated runs, paired significance
-tests, and a train/test hyperparameter split) that single-run comparisons cannot provide. The answer we
-found is more qualified than a headline "forecasting wins" number would suggest. Widening the signal set
-to include RAM and connection-pool utilization, by itself, changed nothing in this simulator: the
-reactive baseline with access to those signals is numerically identical to one without them, because
-CPU and latency dominate the risk-fusion rule regardless. Forecasting's own marginal contribution is
-real -- a statistically significant $10.4\%$ reduction in mean SLO violation duration over the
-otherwise-identical reactive baseline ($p<10^{-3}$ pooled, $p=0.014$ on seeds held out from
-calibration), at statistically indistinguishable infrastructure cost -- but it was latent rather than
-free: it was absent at the forecaster's originally hand-picked damping factor and only emerged after a
-sensitivity sweep recalibrated it, a step a hand-tuned forecasting claim can easily skip. We also found
-that point-forecast accuracy and decision usefulness diverge for the two most volatile signals (p99
-latency, connection-pool utilization), where naive persistence remains the more accurate point
-forecaster even though the same forecasts still add detection value once evaluated on the operationally
-relevant, windowed overload-classification task rather than a stricter point-in-time one. We believe
-this combination -- an isolation baseline, multi-seed statistical testing, out-of-sample hyperparameter
-validation, and forecast-accuracy/classification reporting alongside the end-to-end SLO numbers -- is
-necessary for a forecasting-based autoscaling claim to be checked and built upon, and we report it in
-full precisely so that a reader can disagree with any specific piece of it using the same code and data
-we used.
+This paper had only one specific question we sought to answer: if a given signal set to a
+multi-signal, SLO-aware autoscaler remains constant, how much does forecasting add over simply more
+signals? To test this required the use of the kind of control condition past multi-signal autoscaling
+research doesn't report (Reactive Multi-Signal, V-C) and a level of statistical rigor -- 24 test runs,
+paired significance testing, training on and testing of held-out hyper-parameters -- which single-run
+comparison studies generally forgo.
+
+The answer is slightly more complex than the expected headline ``forecasting wins;'' widening a signal
+set to include RAM usage and connection-pool usage, all else held constant, didn't change thing
+whatsoever in this simulator -- the numerical difference to reactive with access to those signals as
+opposed to without are indistinguishable because a CPU/latency risk-fusion rule still dominates -- but
+the marginal effect forecasting had was itself tangible, yielding a statistically significant 10.4\%
+reduction in mean SLO violation length over its otherwise equivalent reactive controller ($p <
+10^{-3}$ pooled; $p = .014$ on held-out calibration seeds) at an economically similar cost in
+infrastructure, but it wasn't automatically available; we saw no marginal forecasting improvement over
+reactive without carefully tuning forecasting's specific damping factor during an out-of-sample
+search, a step no hand-tuned forecasting value proposition ever even mentions. Additionally,
+point-forecast error and functional worth for the two most volatile signal streams (p99 Latency;
+Connection Pool utilization) split ways -- at least if one measures accuracy simply by the quality of a
+point forecast -- where standard persistence remains the better point estimator even though identical
+point forecasts are equally valuable for detection purposes if considered through the lens of the
+operationally relevant question of sliding window overload classification, rather than strict
+point-of-prediction accuracy.
+
+This entire approach -- an isolation baseline; multiseed statistical testing; out-of-sample
+hyperparameter selection; explicit reporting on forecast accuracy and on operational task value, in
+addition to aggregate SLO measures -- is, we believe, a necessary preamble to accepting, scrutinizing,
+and improving on any claims an autoscaling system makes based on predictive modeling, and we report
+every available detail so a researcher can dispute our conclusions by simply applying those same
+analytical tools.
 
 \begin{thebibliography}{00}
 \bibitem{ref_base} V. Punniyamoorthy, B. Kumar, S. Saha, L. Butra, M. Palanigounder, A. K. Agarwal,

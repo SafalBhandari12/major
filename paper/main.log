@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) (preloaded format=pdflatex 2026.7.13)  26 JUL 2026 22:04
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) (preloaded format=pdflatex 2026.7.13)  10 SEP 2026 21:22
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -780,99 +780,89 @@ Package hyperref Info: Link coloring OFF on input line 19.
 \@outlinefile=\write4
 \openout4 = `main.out'.
 
-LaTeX Font Info:    Trying to load font information for U+msa on input line 54.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 73.
 
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 54.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 73.
 
 
 (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
-)
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texlive/texmf
--dist/fonts/enc/dvips/base/8r.enc}
+) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texlive/texm
+f-dist/fonts/enc/dvips/base/8r.enc}
 
 
 ]
-Underfull \hbox (badness 1688) in paragraph at lines 162--167
-[]\OT1/ptm/m/n/10 We eval-u-ate all five con-trollers on three rep-re-sen-
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [2]
+Underfull \hbox (badness 10000) in paragraph at lines 202--216
+[]\OT1/ptm/m/n/10 Kubernetes-native elas-tic-ity runs on three largely-
  []
 
-
-Underfull \hbox (badness 3525) in paragraph at lines 162--167
-\OT1/ptm/m/n/10 ta-tive work-load pat-terns, each repli-cated across 8
- []
-
-[2] [3] [4]
+[3] [4]
 Package hyperref Info: bookmark level for unknown algorithm defaults to 0 on in
-put line 380.
+put line 384.
 LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 4
-32.
+40.
  (/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1pcr.fd
 File: ot1pcr.fd 2001/06/04 font definitions for OT1/pcr.
 ) [5]
-<figures/slo_by_pattern.png, id=214, 471.9231pt x 240.4182pt>
+<figures/slo_by_pattern.png, id=194, 471.9231pt x 240.4182pt>
 File: figures/slo_by_pattern.png Graphic file (type png)
 <use figures/slo_by_pattern.png>
-Package pdftex.def Info: figures/slo_by_pattern.png  used on input line 530.
+Package pdftex.def Info: figures/slo_by_pattern.png  used on input line 538.
 (pdftex.def)             Requested size: 252.0pt x 128.37851pt.
-<figures/bar_multiseed_slo.png, id=218, 356.2911pt x 225.9642pt>
+ [6]
+<figures/bar_multiseed_slo.png, id=208, 356.2911pt x 225.9642pt>
 File: figures/bar_multiseed_slo.png Graphic file (type png)
 <use figures/bar_multiseed_slo.png>
-Package pdftex.def Info: figures/bar_multiseed_slo.png  used on input line 561.
+Package pdftex.def Info: figures/bar_multiseed_slo.png  used on input line 579.
 
 (pdftex.def)             Requested size: 252.0pt x 159.82541pt.
 
-Underfull \hbox (badness 3623) in paragraph at lines 566--578
-[]\OT1/ptm/m/n/10 Two find-ings fol-low di-rectly from this ta-ble. First,
- []
-
-[6]
-<figures/timeseries_bursty.png, id=230, 471.9231pt x 573.1011pt>
+[7 <./figures/slo_by_pattern.png> <./figures/bar_multiseed_slo.png>]
+<figures/timeseries_bursty.png, id=224, 471.9231pt x 573.1011pt>
 File: figures/timeseries_bursty.png Graphic file (type png)
 <use figures/timeseries_bursty.png>
-Package pdftex.def Info: figures/timeseries_bursty.png  used on input line 624.
+Package pdftex.def Info: figures/timeseries_bursty.png  used on input line 646.
 
 (pdftex.def)             Requested size: 252.0pt x 306.02454pt.
- [7 <./figures/slo_by_pattern.png> <./figures/bar_multiseed_slo.png>]
-<figures/bar_stability.png, id=246, 356.2911pt x 210.7875pt>
+<figures/bar_stability.png, id=229, 356.2911pt x 210.7875pt>
 File: figures/bar_stability.png Graphic file (type png)
 <use figures/bar_stability.png>
-Package pdftex.def Info: figures/bar_stability.png  used on input line 652.
+Package pdftex.def Info: figures/bar_stability.png  used on input line 682.
 (pdftex.def)             Requested size: 252.0pt x 149.09088pt.
-
-[8 <./figures/timeseries_bursty.png> <./figures/bar_stability.png>]
-<figures/forecast_accuracy.png, id=259, 471.9231pt x 254.8722pt>
+ [8 <./figures/timeseries_bursty.png> <./figures/bar_stability.png>]
+<figures/forecast_accuracy.png, id=241, 471.9231pt x 254.8722pt>
 File: figures/forecast_accuracy.png Graphic file (type png)
 <use figures/forecast_accuracy.png>
-Package pdftex.def Info: figures/forecast_accuracy.png  used on input line 700.
+Package pdftex.def Info: figures/forecast_accuracy.png  used on input line 734.
 
 (pdftex.def)             Requested size: 252.0pt x 136.09665pt.
-<figures/classification_metrics_windowed.png, id=262, 358.7001pt x 238.2501pt>
+<figures/classification_metrics_windowed.png, id=244, 358.7001pt x 238.2501pt>
 File: figures/classification_metrics_windowed.png Graphic file (type png)
 <use figures/classification_metrics_windowed.png>
 Package pdftex.def Info: figures/classification_metrics_windowed.png  used on i
-nput line 756.
+nput line 791.
 (pdftex.def)             Requested size: 252.0pt x 167.38467pt.
-<figures/sensitivity_horizon.png, id=266, 370.7451pt x 225.7233pt>
+<figures/sensitivity_horizon.png, id=248, 370.7451pt x 225.7233pt>
 File: figures/sensitivity_horizon.png Graphic file (type png)
 <use figures/sensitivity_horizon.png>
-Package pdftex.def Info: figures/sensitivity_horizon.png  used on input line 77
-9.
+Package pdftex.def Info: figures/sensitivity_horizon.png  used on input line 81
+8.
 (pdftex.def)             Requested size: 252.0pt x 153.4278pt.
-<figures/sensitivity_phi.png, id=268, 370.0224pt x 225.9642pt>
+ [9 <./figures/forecast_accuracy.png>]
+<figures/sensitivity_phi.png, id=259, 370.0224pt x 225.9642pt>
 File: figures/sensitivity_phi.png Graphic file (type png)
 <use figures/sensitivity_phi.png>
-Package pdftex.def Info: figures/sensitivity_phi.png  used on input line 803.
+Package pdftex.def Info: figures/sensitivity_phi.png  used on input line 842.
 (pdftex.def)             Requested size: 252.0pt x 153.89153pt.
- [9 <./figures/forecast_accuracy.png>] [10 <./figures/classification_metrics_wi
-ndowed.png> <./figures/sensitivity_horizon.png> <./figures/sensitivity_phi.png>
-] [11]
+ [10 <./figures/classification_metrics_windowed.png> <./figures/sensitivity_hor
+izon.png> <./figures/sensitivity_phi.png>] [11]
 
 ** Conference Paper **
 Before submitting the final camera ready copy, remember to:
@@ -892,13 +882,13 @@ LaTeX2e <2025-11-01>
 L3 programming layer <2026-01-19>
  ***********
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: 64CCCD57DCDEC1D9C658914401758C6F;5024.
+(rerunfilecheck)             Checksum: 4AF18C2849EDC9C4A32D5F3F929DACD3;3945.
  ) 
 Here is how much of TeX's memory you used:
- 23077 strings out of 469514
- 431956 string characters out of 5470072
- 839366 words of memory out of 5000000
- 51267 multiletter control sequences out of 15000+600000
+ 23067 strings out of 469514
+ 431816 string characters out of 5470072
+ 843362 words of memory out of 5000000
+ 51262 multiletter control sequences out of 15000+600000
  672725 words of font info for 128 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
  84i,14n,94p,486b,810s stack positions out of 10000i,1000n,20000p,200000b,200000s
@@ -921,10 +911,10 @@ onts/type1/urw/courier/ucrr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/ur
 w/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a
 .pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/shar
 e/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>
-Output written on main.pdf (12 pages, 1320652 bytes).
+Output written on main.pdf (12 pages, 1314796 bytes).
 PDF statistics:
- 407 PDF objects out of 1000 (max. 8388607)
- 330 compressed objects within 4 object streams
- 78 named destinations out of 1000 (max. 500000)
- 301 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 388 PDF objects out of 1000 (max. 8388607)
+ 311 compressed objects within 4 object streams
+ 73 named destinations out of 1000 (max. 500000)
+ 261 words of extra memory for PDF output out of 10000 (max. 10000000)
 
